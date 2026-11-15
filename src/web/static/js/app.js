@@ -1,0 +1,439 @@
+// Tattletale Web Application JavaScript
+
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+
+  const targetTab = document.getElementById(`tab-${tabName}`);
+  if (targetTab) {
+    targetTab.classList.add('active');
+  }
+
+  // Highlight active button
+  const buttons = document.querySelectorAll('.tab-btn');
+  buttons.forEach(btn => {
+    if (btn.getAttribute('onclick').includes(tabName)) {
+      btn.classList.add('active');
+    }
+  });
+
+  if (tabName === 'logs') {
+    loadAuditLogs();
+  }
+}
+
+// Preset Sample Documents
+const PRESETS = {
+  exam: {
+    title: "CS3002 Information Security — Final Examination (Fall 2026)",
+    content: `CS3002 Information Security — Final Examination
+FAST - National University of Computer and Emerging Sciences
+Time Allowed: 3 Hours | Total Marks: 100
+
+INSTRUCTIONS:
+1. This is a strictly confidential examination paper. Unauthorized reproduction, forwarding, or sharing is punishable under university disciplinary regulations.
+2. Attempt all questions. Show complete mathematical steps for full credit.
+
+QUESTION 1 (25 Marks): Cryptographic Constructions
+Consider a Canary Trap watermarking system that uses keyed HMAC-SHA256 to generate unique fingerprints for confidential document recipients.
+(a) Demonstrate why using a secret owner key is essential to prevent framing attacks among adversarial recipients.
+(b) Explain how Reed-Solomon error correction enables the recovery of an intact codeword even when an invigilator leaks only an excerpt of the exam.
+(c) Compare the resilience of zero-width character embedding versus semantic synonym substitution when the document is retyped manually.
+
+QUESTION 2 (25 Marks): Steganography in Practice
+Intelligence agencies frequently utilize multi-layer invisible watermarks to track insider threats.
+(a) Describe how Discrete Cosine Transform (DCT) coefficients in rendered PDF pages survive lossy JPEG compression when images are captured by mobile phones.
+(b) Discuss the mathematical criteria for calculating a confidence score and why an inconclusive verdict is vital to avoid false accusations.`,
+    recipients: `INV_01, Prof. Ahmed Khan, ahmed.khan@nu.edu.pk\nINV_02, Dr. Sara Malik, sara.malik@nu.edu.pk\nINV_03, Engr. Bilal Tariq, bilal.tariq@nu.edu.pk\nINV_04, Dr. Usman Riaz, usman.riaz@nu.edu.pk`
+  },
+  memo: {
+    title: "Executive Board Memo — Project Titan Acquisition & Financial Forecast",
+    content: `CONFIDENTIAL EXECUTIVE MEMORANDUM
+To: Board of Directors and Senior Leadership
+Date: November 2026
+Subject: Project Titan Acquisition Terms and Q4 Financial Outlook
+
+1. Executive Summary
+The proposed acquisition of Titan Technologies will begin this quarter. Our primary objective is to obtain critical intellectual property and expand our market presence. This transaction requires strict confidentiality across all participating entities.
+
+2. Financial Terms and Valuation
+The purchase price will terminate the previous holding structure. We have conducted extensive audits to confirm accurate valuation figures. Preliminary estimates indicate sufficient cash reserves to complete the transaction without external debt.
+
+3. Key Risk Factors
+Maintaining operational security during the transition is vital. Any leaked information or unauthorized disclosure will jeopardize negotiations and signal premature market shifts. Each board member is personally responsible for safeguarding this memorandum.`,
+    recipients: `DIR_A, Chairman David Vance, dvance@corp.com\nDIR_B, CFO Elena Rostova, erostova@corp.com\nDIR_C, CTO Marcus Sterling, msterling@corp.com\nDIR_D, General Counsel Sarah Lin, slin@corp.com`
+  }
+};
+
+function loadSampleDoc(type) {
+  const p = PRESETS[type];
+  if (p) {
+    document.getElementById("docTitle").value = p.title;
+    document.getElementById("docContent").value = p.content;
+    document.getElementById("recipientsRaw").value = p.recipients;
+  }
+}
+
+// 1. Handle Distribute Form
+async function handleDistribute(e) {
+  e.preventDefault();
+  const btn = document.getElementById("btnDistribute");
+  btn.disabled = true;
+  btn.innerText = "⏳ Generating Fingerprints & PDFs...";
+
+  const form = document.getElementById("distributeForm");
+  const formData = new FormData(form);
+
+  try {
+    const res = await fetch("/api/distribute", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Error: " + (data.detail || "Distribution failed."));
+      return;
+    }
+
+    // Display output
+    document.getElementById("distributionPlaceholder").style.display = "none";
+    document.getElementById("distributionResults").style.display = "block";
+    document.getElementById("outDocId").innerText = data.doc_id;
+    document.getElementById("outRecipCount").innerText = data.recipients_count;
+
+    const zipBtn = document.getElementById("btnDownloadZip");
+    zipBtn.href = data.zip_url;
+    zipBtn.style.display = "inline-flex";
+
+    const tbody = document.getElementById("recipientsTableBody");
+    tbody.innerHTML = "";
+
+    data.recipients.forEach(r => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>
+          <b>${r.name}</b><br>
+          <small style="color:var(--text-muted);">${r.email}</small>
+        </td>
+        <td><code>${r.codeword_hex.slice(0, 8)}...</code></td>
+        <td>
+          <a href="${r.txt_url}" class="btn btn-secondary btn-sm" target="_blank">📄 Text</a>
+          <a href="${r.pdf_url}" class="btn btn-primary btn-sm" target="_blank">📑 PDF</a>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    // Update dropdowns
+    updateDocumentDropdowns(data.doc_id, data.title);
+    alert(`Success! Generated fingerprinted copies for ${data.recipients_count} recipients.`);
+
+  } catch (err) {
+    alert("Request failed: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerText = "🚀 Generate & Fingerprint Copies";
+  }
+}
+
+// Helper to update dropdowns
+function updateDocumentDropdowns(docId, docTitle) {
+  const selects = [document.getElementById("invDocSelect"), document.getElementById("attackDocSelect")];
+  selects.forEach(sel => {
+    if (sel) {
+      const opt = document.createElement("option");
+      opt.value = docId;
+      opt.innerText = `${docTitle} (${docId})`;
+      opt.selected = true;
+      sel.appendChild(opt);
+    }
+  });
+  loadRecipientsForAttack();
+}
+
+// 2. Handle Investigate Form
+async function handleInvestigate(e) {
+  e.preventDefault();
+  const btn = document.getElementById("btnInvestigate");
+  btn.disabled = true;
+  btn.innerText = "🔍 Analyzing Evidence Across All Layers...";
+
+  const form = document.getElementById("investigateForm");
+  const formData = new FormData(form);
+
+  try {
+    const res = await fetch("/api/investigate", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Error: " + (data.detail || "Investigation failed."));
+      return;
+    }
+
+    renderInvestigationResults(data);
+
+  } catch (err) {
+    alert("Investigation request failed: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerText = "🔎 Run Forensic Investigation";
+  }
+}
+
+function renderInvestigationResults(data) {
+  document.getElementById("investigatePlaceholder").style.display = "none";
+  document.getElementById("investigateResults").style.display = "block";
+
+  const vBox = document.getElementById("verdictBox");
+  const vTitle = document.getElementById("verdictTitle");
+  const vSub = document.getElementById("verdictSubtitle");
+  const vReason = document.getElementById("verdictReason");
+  const confBar = document.getElementById("confidenceBar");
+  const confVal = document.getElementById("confidenceVal");
+  const marginVal = document.getElementById("marginVal");
+
+  if (data.verdict === "IDENTIFIED") {
+    vBox.className = "verdict-box identified";
+    vTitle.innerText = "🚨 LEAKER IDENTIFIED";
+    vSub.innerText = `${data.leaker_name} (${data.leaker_id})`;
+  } else {
+    vBox.className = "verdict-box inconclusive";
+    vTitle.innerText = "⚠️ INCONCLUSIVE";
+    vSub.innerText = "Insufficient or Ambiguous Evidence";
+  }
+
+  vReason.innerText = data.reason;
+  confBar.style.width = `${data.confidence_pct}%`;
+  confVal.innerText = `${data.confidence_pct}%`;
+  marginVal.innerText = `${data.margin_pct}%`;
+
+  // Layer grid
+  const layerGrid = document.getElementById("layerGrid");
+  layerGrid.innerHTML = "";
+
+  const layers = [
+    { key: "L1", name: "Zero-Width" },
+    { key: "L2", name: "Whitespace" },
+    { key: "L3", name: "Synonyms" },
+    { key: "L4", name: "PDF DCT" }
+  ];
+
+  layers.forEach(l => {
+    const ev = data.layer_evidences[l.key] || { status: "UNAVAILABLE", bits_count: 0 };
+    let statusClass = "badge-neutral";
+    if (ev.status === "STRONG") statusClass = "badge-success";
+    else if (ev.status === "MODERATE") statusClass = "badge-warning";
+    else if (ev.status.includes("STRIPPED")) statusClass = "badge-danger";
+
+    const card = document.createElement("div");
+    card.className = "layer-card";
+    card.innerHTML = `
+      <div class="layer-title">${l.key}: ${l.name}</div>
+      <div class="layer-status"><span class="badge ${statusClass}">${ev.status}</span></div>
+      <div style="font-size:0.75rem; color:var(--text-muted); margin-top:0.3rem;">Bits: ${ev.bits_count || 0}</div>
+    `;
+    layerGrid.appendChild(card);
+  });
+
+  // Candidate ranking table
+  const tbody = document.getElementById("candidateTableBody");
+  tbody.innerHTML = "";
+
+  (data.candidate_rankings || []).forEach((c, idx) => {
+    const tr = document.createElement("tr");
+    const isTop = idx === 0 && data.verdict === "IDENTIFIED";
+    tr.innerHTML = `
+      <td>#${idx + 1}</td>
+      <td><b>${c.name}</b> ${isTop ? '<span class="badge badge-danger">Identified</span>' : ''}</td>
+      <td><code>${c.score_pct}%</code></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// 3. Attack Lab
+async function loadRecipientsForAttack() {
+  const docSelect = document.getElementById("attackDocSelect");
+  const recipSelect = document.getElementById("attackRecipientSelect");
+  const docId = docSelect.value;
+
+  recipSelect.innerHTML = '<option value="">Loading recipients...</option>';
+  if (!docId) {
+    recipSelect.innerHTML = '<option value="">-- Select document first --</option>';
+    return;
+  }
+
+  try {
+    const res = await fetch("/api/documents");
+    const data = await res.json();
+    const targetDoc = data.documents.find(d => d.doc_id === docId);
+
+    recipSelect.innerHTML = "";
+    if (targetDoc && targetDoc.recipients.length > 0) {
+      targetDoc.recipients.forEach(r => {
+        const opt = document.createElement("option");
+        opt.value = r.id;
+        opt.innerText = `${r.name} (${r.id})`;
+        recipSelect.appendChild(opt);
+      });
+    } else {
+      recipSelect.innerHTML = '<option value="">No recipients found</option>';
+    }
+  } catch (err) {
+    recipSelect.innerHTML = '<option value="">Error loading recipients</option>';
+  }
+}
+
+async function handleAttack(e) {
+  e.preventDefault();
+  const btn = document.getElementById("btnExecuteAttack");
+  btn.disabled = true;
+  btn.innerText = "⚡ Simulating Attack & Running Investigation...";
+
+  const docId = document.getElementById("attackDocSelect").value;
+  const recipId = document.getElementById("attackRecipientSelect").value;
+  const attackType = document.querySelector('input[name="attackType"]:checked').value;
+
+  if (!docId || !recipId) {
+    alert("Please select both a target document and a recipient copy.");
+    btn.disabled = false;
+    btn.innerText = "⚡ Execute Attack & Prove Attribution";
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("doc_id", docId);
+  formData.append("recipient_id", recipId);
+  formData.append("attack_type", attackType);
+
+  try {
+    const res = await fetch("/api/attack", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Attack simulation error: " + (data.detail || "Failed"));
+      return;
+    }
+
+    renderAttackResults(data);
+
+  } catch (err) {
+    alert("Request error: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerText = "⚡ Execute Attack & Prove Attribution";
+  }
+}
+
+function renderAttackResults(data) {
+  document.getElementById("attackPlaceholder").style.display = "none";
+  document.getElementById("attackResults").style.display = "block";
+
+  const vBox = document.getElementById("attackVerdictBox");
+  const vTitle = document.getElementById("attackVerdictTitle");
+  const vSub = document.getElementById("attackVerdictSubtitle");
+  const vDesc = document.getElementById("attackDescription");
+  const confVal = document.getElementById("attackConfVal");
+  const marginVal = document.getElementById("attackMarginVal");
+  const preview = document.getElementById("attackPreviewText");
+
+  if (data.verdict === "IDENTIFIED") {
+    vBox.className = "verdict-box identified";
+    vTitle.innerText = "🎯 ATTRIBUTION SURVIVED ATTACK!";
+    vSub.innerText = `Source Leaker: ${data.leaker_name}`;
+  } else {
+    vBox.className = "verdict-box inconclusive";
+    vTitle.innerText = "⚠️ ATTACK SUCCEEDED";
+    vSub.innerText = "Inconclusive Attribution";
+  }
+
+  vDesc.innerText = data.attack_description;
+  confVal.innerText = `${data.confidence_pct}%`;
+  marginVal.innerText = `${data.margin_pct}%`;
+  preview.innerText = data.attacked_preview;
+
+  // Layer grid
+  const layerGrid = document.getElementById("attackLayerGrid");
+  layerGrid.innerHTML = "";
+
+  const layers = [
+    { key: "L1", name: "Zero-Width" },
+    { key: "L2", name: "Whitespace" },
+    { key: "L3", name: "Synonyms" },
+    { key: "L4", name: "PDF DCT" }
+  ];
+
+  layers.forEach(l => {
+    const ev = data.layer_evidences[l.key] || { status: "UNAVAILABLE", bits_count: 0 };
+    let statusClass = "badge-neutral";
+    if (ev.status === "STRONG") statusClass = "badge-success";
+    else if (ev.status === "MODERATE") statusClass = "badge-warning";
+    else if (ev.status.includes("STRIPPED")) statusClass = "badge-danger";
+
+    const card = document.createElement("div");
+    card.className = "layer-card";
+    card.innerHTML = `
+      <div class="layer-title">${l.key}: ${l.name}</div>
+      <div class="layer-status"><span class="badge ${statusClass}">${ev.status}</span></div>
+      <div style="font-size:0.75rem; color:var(--text-muted); margin-top:0.3rem;">Bits: ${ev.bits_count || 0}</div>
+    `;
+    layerGrid.appendChild(card);
+  });
+}
+
+// 4. Audit Logs
+async function loadAuditLogs() {
+  const tbody = document.getElementById("logsTableBody");
+  tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Loading logs...</td></tr>';
+
+  try {
+    const res = await fetch("/api/logs");
+    const data = await res.json();
+
+    if (!data.logs || data.logs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">No investigation incidents recorded yet.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = "";
+    data.logs.forEach(log => {
+      const tr = document.createElement("tr");
+      const isIdentified = log.verdict === "IDENTIFIED";
+      tr.innerHTML = `
+        <td>#${log.id}</td>
+        <td><code>${log.doc_id || 'N/A'}</code></td>
+        <td><span class="badge ${isIdentified ? 'badge-danger' : 'badge-warning'}">${log.verdict}</span></td>
+        <td><b>${log.identified_leaker}</b></td>
+        <td><code>${log.confidence_pct}%</code></td>
+        <td><code>${Math.round(log.margin * 100)}%</code></td>
+        <td style="color:var(--text-muted); font-size:0.75rem;">${log.created_at}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:red;">Failed to load logs: ${err.message}</td></tr>`;
+  }
+}
+
+// Helper: Paste from clipboard
+async function pasteFromClipboard() {
+  try {
+    const text = await navigator.clipboard.readText();
+    document.getElementById("leakedText").value = text;
+  } catch (err) {
+    alert("Clipboard access denied. Please paste directly using Ctrl+V.");
+  }
+}
+
+// Initial load
+document.addEventListener("DOMContentLoaded", () => {
+  loadSampleDoc("exam");
+  loadRecipientsForAttack();
+});

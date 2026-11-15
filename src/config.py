@@ -1,0 +1,56 @@
+"""
+Tattletale System Configuration and Parameters.
+CS3002 Information Security Project.
+"""
+
+from pathlib import Path
+
+# Base Paths
+BASE_DIR = Path(__file__).resolve().parent.parent
+SRC_DIR = BASE_DIR / "src"
+DATA_DIR = BASE_DIR / "data"
+UPLOAD_DIR = DATA_DIR / "uploads"
+GENERATED_DIR = DATA_DIR / "generated"
+EVAL_DIR = BASE_DIR / "eval"
+DB_PATH = DATA_DIR / "tattletale.db"
+
+# Ensure directories exist
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+GENERATED_DIR.mkdir(parents=True, exist_ok=True)
+
+# Cryptographic & Codeword Settings
+DEFAULT_OWNER_KEY = "tattletale-master-secret-key-cs3002-fall2026"
+CODEWORD_BYTES = 8             # 64-bit HMAC codeword
+RS_ECC_BYTES = 8               # 8 bytes parity symbols for Reed-Solomon -> 16 bytes total
+SYNC_MARKER = b"\xA6\x59"      # 16-bit synchronization marker for frame alignment
+
+# Forensic Tracing Thresholds
+MIN_CONFIDENCE_THRESHOLD = 0.68       # Below 68% confidence -> INCONCLUSIVE
+MIN_MARGIN_THRESHOLD = 0.12           # Best candidate must beat second-best by at least 12%
+MIN_EXCERPT_WORDS = 8                 # Minimum word count to attempt attribution
+
+# Layer Confidence Weights for Multi-Layer Fusion
+LAYER_WEIGHTS = {
+    "L1": 0.35,   # Zero-width Unicode
+    "L2": 0.20,   # Whitespace & punctuation
+    "L3": 0.25,   # Synonym substitution
+    "L4": 0.20    # PDF DCT watermark
+}
+
+# L1 Zero-Width Character Encoding Table
+# 2-bit symbol mapping for density
+ZW_MAPPING = {
+    "00": "\u200B",  # Zero-width space
+    "01": "\u200C",  # Zero-width non-joiner
+    "10": "\u200D",  # Zero-width joiner
+    "11": "\uFEFF",  # Zero-width non-breaking space
+}
+ZW_REVERSE_MAPPING = {v: k for k, v in ZW_MAPPING.items()}
+ZW_DELIMITER = "\u2060"  # Word Joiner used as message delimiter
+
+# L4 DCT Watermark Parameters
+DCT_BLOCK_SIZE = 8
+DCT_FREQ_U = 3
+DCT_FREQ_V = 4
+DCT_ALPHA = 28.0  # Embedding strength for DCT spread-spectrum
