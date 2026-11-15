@@ -45,4 +45,6 @@ generated_docs/
 eval_results/
 *.sqlite3
 *.db
+data/
 temp/
+*.bak

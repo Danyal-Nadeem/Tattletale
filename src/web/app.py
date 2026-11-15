@@ -166,7 +166,7 @@ async def distribute_document(
         wm_pdf_filename = f"{r_id}_fingerprinted.pdf"
         wm_pdf_path = doc_dir / wm_pdf_filename
 
-        create_base_pdf(base_pdf_path, title, fingerprinted_text, r_name)
+        create_base_pdf(base_pdf_path, title, text_l2, r_name)
         embed_l4_pdf(base_pdf_path, wm_pdf_path, frame_bits)
         base_pdf_path.unlink(missing_ok=True)
 

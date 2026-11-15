@@ -17,6 +17,7 @@ from reportlab.lib import colors
 
 from src.config import DCT_BLOCK_SIZE, DCT_FREQ_U, DCT_FREQ_V, DCT_ALPHA
 from src.core.bit_stream import repeat_to_length
+from src.layers.l1_zerowidth import strip_l1
 
 
 # --- 2D DCT Block Operations ---
@@ -191,7 +192,8 @@ def create_base_pdf(
         Spacer(1, 10),
     ]
 
-    for paragraph in body_text.split("\n\n"):
+    clean_body = strip_l1(body_text)
+    for paragraph in clean_body.split("\n\n"):
         p_clean = paragraph.strip()
         if p_clean:
             story.append(Paragraph(p_clean.replace("\n", "<br/>"), body_style))
