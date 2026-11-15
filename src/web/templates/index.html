@@ -3,29 +3,51 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tattletale — Leaked Document Forensic Tracing</title>
+  <title>TATTLETALE // Forensic Document Attribution Console</title>
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
 
+  <!-- Top System Telemetry Bar -->
+  <div class="top-system-bar">
+    <div class="system-telemetry">
+      <div class="telemetry-item">
+        <span class="status-dot pulse"></span>
+        <span>ENGINE: ONLINE</span>
+      </div>
+      <div class="telemetry-item">
+        <span>CRYPTO: HMAC-SHA256 (64-BIT)</span>
+      </div>
+      <div class="telemetry-item">
+        <span>ECC: REED-SOLOMON (t=4)</span>
+      </div>
+      <div class="telemetry-item">
+        <span>CHANNELS: L1 &bull; L2 &bull; L3 &bull; L4</span>
+      </div>
+    </div>
+    <div>
+      <span>FAST-NUCES // CS3002 INFOSEC // SEC BCS-7H</span>
+    </div>
+  </div>
+
   <!-- Header -->
   <header>
-    <div class="logo-container">
-      <div class="logo-icon">🕵️‍♂️</div>
-      <div class="logo-text">
-        <h1>Tattletale</h1>
-        <p>Multi-Layer Invisible Document Fingerprinting & Leak Attribution</p>
+    <div class="brand-section">
+      <div class="brand-badge">TTL-SEC</div>
+      <div class="brand-text">
+        <h1>TATTLETALE <span style="font-size:11px; font-weight:400; color:var(--text-muted); font-family:var(--font-mono);">v1.0.0-PROD</span></h1>
+        <p>Automated Canary Trap & Multi-Layer Forensic Document Fingerprinting</p>
       </div>
     </div>
     <nav class="nav-tabs">
-      <button class="tab-btn active" onclick="switchTab('distribute')">📤 Distribute</button>
-      <button class="tab-btn" onclick="switchTab('investigate')">🔍 Investigate</button>
-      <button class="tab-btn" onclick="switchTab('attack-lab')">⚔️ Attack Lab</button>
-      <button class="tab-btn" onclick="switchTab('logs')">📜 Audit Logs</button>
+      <button class="tab-btn active" onclick="switchTab('distribute')">[ 01 // DISTRIBUTE ]</button>
+      <button class="tab-btn" onclick="switchTab('investigate')">[ 02 // FORENSIC TRACER ]</button>
+      <button class="tab-btn" onclick="switchTab('attack-lab')">[ 03 // ADVERSARIAL LAB ]</button>
+      <button class="tab-btn" onclick="switchTab('logs')">[ 04 // AUDIT LOGS ]</button>
     </nav>
   </header>
 
-  <!-- Main Container -->
+  <!-- Main Canvas -->
   <main>
 
     <!-- TAB 1: DISTRIBUTE -->
@@ -34,56 +56,57 @@
         <!-- Input Form -->
         <div class="card">
           <div class="card-header">
-            <h2>1. Document & Recipients Setup</h2>
-            <div>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="loadSampleDoc('exam')">📄 Exam Preset</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="loadSampleDoc('memo')">🏢 Memo Preset</button>
+            <h2>Source Document & Distribution Manifest</h2>
+            <div style="display:flex; gap:0.4rem;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="loadSampleDoc('exam')">LOAD EXAM</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="loadSampleDoc('memo')">LOAD MEMO</button>
             </div>
           </div>
           <form id="distributeForm" onsubmit="handleDistribute(event)">
             <div class="form-group">
-              <label for="docTitle">Document Title</label>
+              <label for="docTitle">Classification / Document Title</label>
               <input type="text" id="docTitle" name="title" required placeholder="e.g. CS3002 Final Examination Paper">
             </div>
 
             <div class="form-group">
-              <label for="docContent">Document Text Content</label>
-              <textarea id="docContent" name="content" rows="9" placeholder="Enter document body text..."></textarea>
+              <label for="docContent">Plaintext Carrier Corpus</label>
+              <textarea id="docContent" name="content" rows="8" placeholder="Paste source text corpus here..."></textarea>
             </div>
 
             <div class="form-group">
-              <label for="docFile">Or Upload File (.txt, .docx, .pdf)</label>
+              <label for="docFile">Or Upload Existing File (.txt, .docx, .pdf)</label>
               <input type="file" id="docFile" name="file" accept=".txt,.docx,.pdf">
             </div>
 
             <div class="form-group">
-              <label for="recipientsRaw">Authorized Recipients (ID, Name, Email)</label>
-              <textarea id="recipientsRaw" name="recipients_raw" rows="4" placeholder="ALICE, Alice Johnson, alice@org.edu&#10;BOB, Bob Smith, bob@org.edu&#10;CHARLIE, Charlie Davis, charlie@org.edu"></textarea>
+              <label for="recipientsRaw">Authorized Recipient Manifest [ID, Name, Email]</label>
+              <textarea id="recipientsRaw" name="recipients_raw" rows="3" placeholder="INV_01, Prof. Ahmed Khan, ahmed.khan@nu.edu.pk&#10;INV_02, Dr. Sara Malik, sara.malik@nu.edu.pk"></textarea>
             </div>
 
-            <button type="submit" id="btnDistribute" class="btn btn-primary btn-block">🚀 Generate & Fingerprint Copies</button>
+            <button type="submit" id="btnDistribute" class="btn btn-tactical btn-block">GENERATE FINGERPRINTED COPIES</button>
           </form>
         </div>
 
-        <!-- Distribution Output -->
+        <!-- Output Console -->
         <div class="card">
           <div class="card-header">
-            <h2>2. Generated Fingerprinted Artifacts</h2>
-            <a id="btnDownloadZip" href="#" class="btn btn-secondary btn-sm" style="display:none;" target="_blank">📦 Download ZIP</a>
+            <h2>Generated Forensic Artifacts</h2>
+            <a id="btnDownloadZip" href="#" class="btn btn-secondary btn-sm" style="display:none;" target="_blank">EXPORT BATCH ZIP</a>
           </div>
-          <div id="distributionPlaceholder" style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
-            <p>Fill out the form on the left to generate fingerprinted PDF and text copies with L1, L2, L3, and L4 watermarks.</p>
+          <div id="distributionPlaceholder" style="text-align: center; padding: 4rem 1rem; color: var(--text-muted); font-family: var(--font-mono);">
+            <p>// Awaiting manifest input. Configure the document on the left to embed L1, L2, L3, and L4 carrier watermarks.</p>
           </div>
           <div id="distributionResults" style="display: none;">
-            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
-              Doc ID: <b id="outDocId" style="color: var(--accent);"></b> | Recipients: <b id="outRecipCount"></b>
-            </p>
+            <div style="font-family: var(--font-mono); font-size: 11px; margin-bottom: 0.85rem; color: var(--text-muted); display:flex; justify-content:space-between;">
+              <span>DOCUMENT ID: <b id="outDocId" style="color:#fff;"></b></span>
+              <span>MANIFEST COUNT: <b id="outRecipCount" style="color:var(--accent-tactical);"></b></span>
+            </div>
             <table>
               <thead>
                 <tr>
-                  <th>Recipient</th>
-                  <th>Codeword</th>
-                  <th>Downloads</th>
+                  <th>Recipient ID</th>
+                  <th>Codeword (HMAC)</th>
+                  <th>Artifact Files</th>
                 </tr>
               </thead>
               <tbody id="recipientsTableBody"></tbody>
@@ -93,154 +116,201 @@
       </div>
     </section>
 
-    <!-- TAB 2: INVESTIGATE -->
+    <!-- TAB 2: FORENSIC INVESTIGATOR -->
     <section id="tab-investigate" class="tab-content">
       <div class="grid-2">
         <!-- Leak Input -->
         <div class="card">
           <div class="card-header">
-            <h2>1. Leaked Artifact Forensic Submission</h2>
-            <div>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="pasteFromClipboard()">📋 Paste</button>
-            </div>
+            <h2>Forensic Evidence Ingestion</h2>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="pasteFromClipboard()">PASTE CLIPBOARD</button>
           </div>
           <form id="investigateForm" onsubmit="handleInvestigate(event)">
             <div class="form-group">
-              <label for="invDocSelect">Registered Master Document</label>
+              <label for="invDocSelect">Reference Target Registry</label>
               <select id="invDocSelect" name="doc_id">
-                <option value="">-- Auto-detect or select registered document --</option>
+                <option value="">-- Auto-scan all registered documents --</option>
                 {% for doc in documents %}
-                <option value="{{ doc.doc_id }}">{{ doc.title }} ({{ doc.doc_id }})</option>
+                <option value="{{ doc.doc_id }}">{{ doc.title }} [{{ doc.doc_id }}]</option>
                 {% endfor %}
               </select>
             </div>
 
             <div class="form-group">
-              <label for="leakedText">Paste Leaked Text Excerpt / Snippet</label>
-              <textarea id="leakedText" name="leaked_text" rows="8" placeholder="Paste leaked text copied from WhatsApp, email, or chat..."></textarea>
+              <label for="leakedText">Extracted / Intercepted Leak Excerpt</label>
+              <textarea id="leakedText" name="leaked_text" rows="8" placeholder="Paste leaked text excerpt copied from messaging platforms or emails..."></textarea>
             </div>
 
             <div class="form-group">
-              <label for="leakedFile">Or Upload Leaked File / Screenshot Image (PNG, JPG, PDF)</label>
+              <label for="leakedFile">Or Upload Intercepted File / Image Screenshot (PNG, JPG, PDF)</label>
               <input type="file" id="leakedFile" name="file" accept=".png,.jpg,.jpeg,.pdf,.txt">
             </div>
 
-            <button type="submit" id="btnInvestigate" class="btn btn-danger btn-block">🔎 Run Forensic Investigation</button>
+            <button type="submit" id="btnInvestigate" class="btn btn-crimson btn-block">EXECUTE FORENSIC ATTRIBUTION</button>
           </form>
         </div>
 
-        <!-- Investigation Findings Dashboard -->
+        <!-- Investigation Findings -->
         <div class="card">
           <div class="card-header">
-            <h2>2. Forensic Attribution Analysis</h2>
+            <h2>Attribution Diagnostics & Evidence Matrix</h2>
           </div>
-          <div id="investigatePlaceholder" style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
-            <p>Submit a leak excerpt or screenshot on the left to extract fingerprint bits and trace the leaker.</p>
+          <div id="investigatePlaceholder" style="text-align: center; padding: 4rem 1rem; color: var(--text-muted); font-family: var(--font-mono);">
+            <p>// No active investigation case. Submit leak evidence on the left to initialize multi-channel carrier recovery.</p>
           </div>
           <div id="investigateResults" style="display: none;">
-            <!-- Verdict Box -->
-            <div id="verdictBox" class="verdict-box">
-              <div class="verdict-title" id="verdictTitle">IDENTIFIED</div>
-              <div id="verdictSubtitle" style="font-size: 1.1rem; font-weight: 600;"></div>
-              <div id="verdictReason" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.4rem;"></div>
-              <div class="progress-bar-container" style="margin-top: 1rem;">
-                <div id="confidenceBar" class="progress-bar-fill" style="width: 0%;"></div>
+            <!-- Forensic Verdict Box -->
+            <div id="verdictBox" class="forensic-verdict-box">
+              <div class="verdict-header-row">
+                <div class="verdict-title" id="verdictTitle">SOURCE ATTRIBUTED</div>
+                <div class="tag" id="verdictTag">VERIFIED</div>
               </div>
-              <div style="font-size: 0.8rem; display: flex; justify-content: space-between; margin-top: 0.25rem;">
-                <span>Attribution Confidence: <b id="confidenceVal">0%</b></span>
-                <span>Margin vs Runner-Up: <b id="marginVal">0%</b></span>
+              <div class="verdict-subject" id="verdictSubtitle"></div>
+              <div class="verdict-log" id="verdictReason"></div>
+              
+              <div class="telemetry-bar-container">
+                <div id="confidenceBar" class="telemetry-bar-fill" style="width: 0%;"></div>
+              </div>
+              <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); font-family:var(--font-mono);">
+                <span>CONFIDENCE: <b id="confidenceVal" style="color:#fff;">0%</b></span>
+                <span>SEPARATION MARGIN: <b id="marginVal" style="color:#fff;">0%</b></span>
               </div>
             </div>
 
-            <!-- Layer Evidence Cards -->
-            <h3 style="font-size: 0.95rem; margin-bottom: 0.5rem; color: var(--text-muted);">Independent Layer Evidence Breakdown</h3>
-            <div class="layer-grid" id="layerGrid">
-              <!-- Dynamically populated -->
-            </div>
+            <!-- Layer Matrix Grid -->
+            <label>Multi-Layer Extraction Matrix</label>
+            <div class="layer-matrix-grid" id="layerGrid"></div>
 
             <!-- Candidate Rankings -->
-            <h3 style="font-size: 0.95rem; margin: 1.25rem 0 0.5rem 0; color: var(--text-muted);">Candidate Attribution Ranking</h3>
-            <table>
-              <thead>
-                <tr>
-                  <th>Rank</th>
-                  <th>Recipient Name</th>
-                  <th>Similarity</th>
-                </tr>
-              </thead>
-              <tbody id="candidateTableBody"></tbody>
-            </table>
+            <div style="margin-top: 1rem;">
+              <label>Suspect Correlation Matrix</label>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Candidate Subject</th>
+                    <th>Correlation</th>
+                  </tr>
+                </thead>
+                <tbody id="candidateTableBody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 3: ATTACK LAB -->
+    <!-- TAB 3: ADVERSARIAL LAB -->
     <section id="tab-attack-lab" class="tab-content">
       <div class="grid-2">
         <!-- Attack Configuration -->
         <div class="card">
           <div class="card-header">
-            <h2>1. Adversarial Attack Configuration</h2>
+            <h2>Adversarial Attack Suite</h2>
           </div>
           <form id="attackForm" onsubmit="handleAttack(event)">
             <div class="form-group">
-              <label for="attackDocSelect">Select Target Document</label>
+              <label for="attackDocSelect">Target Document Base</label>
               <select id="attackDocSelect" onchange="loadRecipientsForAttack()">
                 <option value="">-- Select document --</option>
                 {% for doc in documents %}
-                <option value="{{ doc.doc_id }}">{{ doc.title }} ({{ doc.doc_id }})</option>
+                <option value="{{ doc.doc_id }}">{{ doc.title }} [{{ doc.doc_id }}]</option>
                 {% endfor %}
               </select>
             </div>
 
             <div class="form-group">
-              <label for="attackRecipientSelect">Select Compromised Recipient Copy</label>
+              <label for="attackRecipientSelect">Compromised Recipient Copy</label>
               <select id="attackRecipientSelect">
                 <option value="">-- Select document first --</option>
               </select>
             </div>
 
             <div class="form-group">
-              <label>Choose Attack Vector</label>
-              <div style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.85rem;">
-                <label style="cursor: pointer;"><input type="radio" name="attackType" value="strip_l1" checked> <b>Attack 1: Strip Zero-Width Unicode</b> (Disables L1, tests L2/L3/L4 survival)</label>
-                <label style="cursor: pointer;"><input type="radio" name="attackType" value="normalize_l2"> <b>Attack 2: Normalize Whitespace & Punctuation</b> (Disables L2, tests L1/L3/L4)</label>
-                <label style="cursor: pointer;"><input type="radio" name="attackType" value="strip_both"> <b>Attack 3: Strip Both L1 & L2</b> (Disables L1 and L2, tests L3 DistilBERT survival)</label>
-                <label style="cursor: pointer;"><input type="radio" name="attackType" value="crop_excerpt"> <b>Attack 4: Partial Excerpt (40% Crop)</b> (Tests Reed-Solomon partial leak recovery)</label>
-                <label style="cursor: pointer;"><input type="radio" name="attackType" value="jpeg_compression"> <b>Attack 5: Aggressive JPEG Compression (Quality 25%)</b> (Tests L4 DCT survival)</label>
-                <label style="cursor: pointer;"><input type="radio" name="attackType" value="collusion"> <b>Attack 6: Collusion Attack</b> (2 users merge copies; verifies detection)</label>
+              <label>Select Adversarial Vector</label>
+              <div class="radio-tile-group">
+                <label class="radio-tile">
+                  <input type="radio" name="attackType" value="strip_l1" checked>
+                  <div>
+                    <div class="radio-label-title">ATTACK 01: ZERO-WIDTH PURGE</div>
+                    <div class="radio-label-desc">Filters out all Unicode zero-width code points. Evaluates L2, L3, L4 survival.</div>
+                  </div>
+                </label>
+
+                <label class="radio-tile">
+                  <input type="radio" name="attackType" value="normalize_l2">
+                  <div>
+                    <div class="radio-label-title">ATTACK 02: WHITESPACE & PUNCTUATION NORMALIZER</div>
+                    <div class="radio-label-desc">Collapses NBSP into standard spaces and normalizes quote styles. Tests L1/L3.</div>
+                  </div>
+                </label>
+
+                <label class="radio-tile">
+                  <input type="radio" name="attackType" value="strip_both">
+                  <div>
+                    <div class="radio-label-title">ATTACK 03: DUAL FORMATTING STRIP (L1 + L2)</div>
+                    <div class="radio-label-desc">Strips formatting completely to plain ASCII. Tests L3 DistilBERT synonym survival.</div>
+                  </div>
+                </label>
+
+                <label class="radio-tile">
+                  <input type="radio" name="attackType" value="crop_excerpt">
+                  <div>
+                    <div class="radio-label-title">ATTACK 04: PARTIAL WINDOW EXCERPT (40% CROP)</div>
+                    <div class="radio-label-desc">Truncates document into a partial middle excerpt. Tests Reed-Solomon parity recovery.</div>
+                  </div>
+                </label>
+
+                <label class="radio-tile">
+                  <input type="radio" name="attackType" value="jpeg_compression">
+                  <div>
+                    <div class="radio-label-title">ATTACK 05: LOSSY JPEG RECOMPRESSION (Q=25%)</div>
+                    <div class="radio-label-desc">Simulates screenshot compression in messaging apps. Tests L4 DCT coefficient recovery.</div>
+                  </div>
+                </label>
+
+                <label class="radio-tile">
+                  <input type="radio" name="attackType" value="collusion">
+                  <div>
+                    <div class="radio-label-title">ATTACK 06: MULTI-PARTY COLLUSION BLEND</div>
+                    <div class="radio-label-desc">Merges alternating segments from two recipients to evade single-source attribution.</div>
+                  </div>
+                </label>
               </div>
             </div>
 
-            <button type="submit" id="btnExecuteAttack" class="btn btn-warning btn-block">⚡ Execute Attack & Prove Attribution</button>
+            <button type="submit" id="btnExecuteAttack" class="btn btn-tactical btn-block">RUN ATTACK & VERIFY SURVIVAL</button>
           </form>
         </div>
 
         <!-- Attack Results -->
         <div class="card">
           <div class="card-header">
-            <h2>2. Adversarial Resilience & Survival Proof</h2>
+            <h2>Attack Resilience Assessment</h2>
           </div>
-          <div id="attackPlaceholder" style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
-            <p>Select a recipient copy and trigger an attack to simulate adversary sanitization and demonstrate how Tattletale still catches the leaker.</p>
+          <div id="attackPlaceholder" style="text-align: center; padding: 4rem 1rem; color: var(--text-muted); font-family: var(--font-mono);">
+            <p>// Select an adversarial vector on the left to test carrier robustness under active sanitization.</p>
           </div>
           <div id="attackResults" style="display: none;">
-            <div id="attackVerdictBox" class="verdict-box">
-              <div class="verdict-title" id="attackVerdictTitle"></div>
-              <div id="attackVerdictSubtitle" style="font-size: 1.1rem; font-weight: 600;"></div>
-              <div id="attackDescription" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.4rem;"></div>
-              <div style="margin-top: 0.75rem; font-size: 0.85rem;">
-                Surviving Confidence: <b id="attackConfVal"></b> | Margin: <b id="attackMarginVal"></b>
+            <div id="attackVerdictBox" class="forensic-verdict-box">
+              <div class="verdict-header-row">
+                <div class="verdict-title" id="attackVerdictTitle">ATTRIBUTION SURVIVED</div>
+                <div class="tag" id="attackVerdictTag">RESILIENT</div>
+              </div>
+              <div class="verdict-subject" id="attackVerdictSubtitle"></div>
+              <div class="verdict-log" id="attackDescription"></div>
+              <div style="margin-top: 0.6rem; font-size: 11px; color: var(--text-muted); display:flex; justify-content:space-between;">
+                <span>CONFIDENCE: <b id="attackConfVal" style="color:#fff;"></b></span>
+                <span>MARGIN: <b id="attackMarginVal" style="color:#fff;"></b></span>
               </div>
             </div>
 
-            <h3 style="font-size: 0.95rem; margin-bottom: 0.5rem; color: var(--text-muted);">Layer Survival Status Under Attack</h3>
-            <div class="layer-grid" id="attackLayerGrid"></div>
+            <label>Channel Survival Diagnostics</label>
+            <div class="layer-matrix-grid" id="attackLayerGrid"></div>
 
-            <div style="margin-top: 1.25rem;">
-              <h4 style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.35rem;">Sanitized / Attacked Excerpt Preview:</h4>
-              <pre id="attackPreviewText" style="background-color: var(--bg-primary); padding: 0.75rem; border-radius: 6px; font-size: 0.75rem; color: #a5b4fc; max-height: 120px; overflow-y: auto; white-space: pre-wrap;"></pre>
+            <div style="margin-top: 1rem;">
+              <label>Adversarial Payload Snippet</label>
+              <pre id="attackPreviewText" style="background-color: #0b0d10; border: 1px solid var(--border-subtle); padding: 0.65rem; border-radius: 3px; font-size: 11px; font-family: var(--font-mono); color: var(--text-secondary); max-height: 140px; overflow-y: auto; white-space: pre-wrap; line-height: 1.4;"></pre>
             </div>
           </div>
         </div>
@@ -251,23 +321,23 @@
     <section id="tab-logs" class="tab-content">
       <div class="card">
         <div class="card-header">
-          <h2>Investigation Incident Audit Trail</h2>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="loadAuditLogs()">🔄 Refresh</button>
+          <h2>Forensic Audit Log Trail</h2>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="loadAuditLogs()">REFRESH LOGS</button>
         </div>
         <table>
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Document</th>
-              <th>Verdict</th>
-              <th>Identified Leaker</th>
+              <th>Incident ID</th>
+              <th>Document Ref</th>
+              <th>Forensic Verdict</th>
+              <th>Identified Subject</th>
               <th>Confidence</th>
               <th>Margin</th>
-              <th>Timestamp</th>
+              <th>Recorded Timestamp</th>
             </tr>
           </thead>
           <tbody id="logsTableBody">
-            <tr><td colspan="7" style="text-align:center; color: var(--text-muted);">Loading logs...</td></tr>
+            <tr><td colspan="7" style="text-align:center; color: var(--text-muted);">// Fetching telemetry logs...</td></tr>
           </tbody>
         </table>
       </div>
@@ -277,8 +347,12 @@
 
   <!-- Footer -->
   <footer>
-    <p><b>Tattletale</b> — CS3002 Information Security Project | FAST-NUCES (Fall 2026)</p>
-    <p style="margin-top: 0.25rem;">Team: Muhammad Hassan Abaid (23L-0584) &bull; Danyal Ahmed (23L-0746) &bull; Muneeb ur Rehman (23L-0511)</p>
+    <div>
+      <span>TATTLETALE FORENSIC SYSTEM &bull; CLASSIFICATION: CONFIDENTIAL</span>
+    </div>
+    <div>
+      <span>AUTHORS: Muhammad Hassan Abaid (23L-0584) &bull; Danyal Ahmed (23L-0746) &bull; Muneeb ur Rehman (23L-0511)</span>
+    </div>
   </footer>
 
   <script src="/static/js/app.js"></script>
