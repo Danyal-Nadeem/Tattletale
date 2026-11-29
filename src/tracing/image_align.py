@@ -96,7 +96,8 @@ def align_and_unwarp_screenshot(
 
 def extract_text_and_watermark_from_image(
     image_input,
-    reference_template_input = None
+    reference_template_input = None,
+    site_key: bytes = b"",
 ) -> Dict[str, Any]:
     """
     Full screenshot investigation pipeline:
@@ -106,6 +107,7 @@ def extract_text_and_watermark_from_image(
     4. Extracts L3 synonym bits from the recognized text.
     """
     img_bgr = to_cv2_image(image_input)
+    original_bgr = img_bgr
     is_aligned = False
     alignment_msg = "No reference template provided; direct extraction."
 
@@ -114,9 +116,15 @@ def extract_text_and_watermark_from_image(
             img_bgr, reference_template_input
         )
 
-    # 1. Extract L4 DCT bits
-    rgb_img = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
-    l4_bits = extract_l4_image(rgb_img)
+    # 1. Extract L4 DCT bits. A homography-aligned image covers exactly the reference page,
+    # so it is resampled onto the canonical block grid. If alignment failed (or locked onto
+    # nothing), read the untouched capture blind: the fallback's proportional resize distorts
+    # cropped captures.
+    l4_bits = ""
+    if is_aligned:
+        l4_bits = extract_l4_image(cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB), aligned=True)
+    if not l4_bits:
+        l4_bits = extract_l4_image(cv2.cvtColor(original_bgr, cv2.COLOR_BGR2RGB))
 
     # 2. Extract text via Tesseract OCR
     ocr_text = ""
@@ -128,8 +136,8 @@ def extract_text_and_watermark_from_image(
     except Exception as e:
         ocr_text = ""
 
-    # 3. Extract L3 synonym bits from OCR text
-    l3_bits = extract_l3(ocr_text) if ocr_text else ""
+    # 3. Extract L3 synonym bits from OCR text (keyed site selection)
+    l3_bits = extract_l3(ocr_text, site_key) if ocr_text and site_key else ""
 
     return {
         "is_aligned": is_aligned,
