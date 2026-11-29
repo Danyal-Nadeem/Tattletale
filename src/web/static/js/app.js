@@ -48,7 +48,25 @@ Consider a Canary Trap watermarking system that uses keyed HMAC-SHA256 to genera
 QUESTION 2 (25 Marks): Steganography in Practice
 Intelligence agencies frequently utilize multi-layer invisible watermarks to track insider threats.
 (a) Describe how Discrete Cosine Transform (DCT) coefficients in rendered PDF pages survive lossy JPEG compression when images are captured by mobile phones.
-(b) Discuss the mathematical criteria for calculating a confidence score and why an inconclusive verdict is vital to avoid false accusations.`,
+(b) Discuss the mathematical criteria for calculating a confidence score and why an inconclusive verdict is vital to avoid false accusations.
+
+QUESTION 3 (20 Marks): Adversarial Analysis
+An insider obtains a confidential paper and attempts to remove every hidden marker before forwarding it.
+(a) Examine the sanitization pipeline an adversary would construct, and indicate which layers terminate first under automated normalization.
+(b) A careless leaker frequently pastes only a portion of the document into a messaging application. Demonstrate how cyclic alignment allows the investigator to obtain the fingerprint from an arbitrary offset.
+(c) Two recipients compare their individual copies to locate the differences. Describe the collusion strategy they would select, and explain why a probabilistic fingerprinting code is required to identify both participants.
+
+QUESTION 4 (15 Marks): Forensic Procedure
+A leaked excerpt arrives from an anonymous source and the administration must complete an investigation within one week.
+(a) Construct the chain of custody an analyst should maintain so that the recovered evidence remains admissible.
+(b) The initial analysis indicates a difficult case: the margin between the first and second candidate is narrow. Explain the correct verdict and justify the decision.
+(c) Discuss the ethical obligations of an organization that quietly fingerprints internal documents without notifying its employees.
+
+QUESTION 5 (15 Marks): System Design
+(a) Propose a method to maintain attribution accuracy when a document is translated into another language.
+(b) Estimate the minimum excerpt length, in words, required before your system should attempt to name a suspect, and show the reasoning behind your estimate.
+
+END OF PAPER - Please verify that you have attempted every question before submission.`,
     recipients: `INV_01, Prof. Ahmed Khan, ahmed.khan@nu.edu.pk\nINV_02, Dr. Sara Malik, sara.malik@nu.edu.pk\nINV_03, Engr. Bilal Tariq, bilal.tariq@nu.edu.pk\nINV_04, Dr. Usman Riaz, usman.riaz@nu.edu.pk`
   },
   memo: {
@@ -185,6 +203,45 @@ async function handleInvestigate(e) {
   }
 }
 
+function evidencePresentation(status, carrierPresent) {
+  if (!carrierPresent) {
+    return { text: "N/A", className: "evidence-status-na" };
+  }
+
+  switch ((status || "").toUpperCase()) {
+    case "STRONG":
+    case "MODERATE":
+    case "ACTIVE":
+      return { text: "PASS", className: "evidence-status-pass" };
+    case "STRIPPED/ABSENT":
+    case "STRIPPED":
+      return { text: "STRIPPED", className: "evidence-status-fail" };
+    case "WEAK_SIGNAL":
+    case "NOISE":
+    case "FAIL":
+      return { text: "WEAK", className: "evidence-status-na" };
+    case "UNINFORMATIVE":
+    case "ABSENT":
+    default:
+      return { text: "N/A", className: "evidence-status-na" };
+  }
+}
+
+// How the text layers were matched: located in the owner's original (phase-locked) or blind.
+function traceModeNote(data) {
+  const align = data.text_alignment || {};
+  switch (data.trace_mode) {
+    case "phase_locked":
+      return `TRACE: PHASE-LOCKED to the original document (${align.exact ? "exact" : "best-effort"} alignment, ${align.matched_tokens}/${align.excerpt_tokens} words).`;
+    case "mixed":
+      return "TRACE: PHASE-LOCKED for some layers, BLIND for the rest.";
+    case "blind":
+      return `TRACE: BLIND cyclic match${align.reason ? ` (${align.reason})` : ""}.`;
+    default:
+      return "";
+  }
+}
+
 function renderInvestigationResults(data) {
   document.getElementById("investigatePlaceholder").style.display = "none";
   document.getElementById("investigateResults").style.display = "block";
@@ -202,19 +259,29 @@ function renderInvestigationResults(data) {
   if (verdict === "IDENTIFIED") {
     vTag.className = "badge-verdict badge-identified";
     vSub.innerText = `LEAKER: ${data.leaker_name} [${data.leaker_id}]`;
+  } else if (verdict === "COLLUSION_DETECTED") {
+    const suspects = data.suspect_names?.length ? data.suspect_names : (data.suspects || []);
+    vTag.className = "badge-verdict badge-inconclusive";
+    vSub.innerText = `COLLUSION: ${suspects.join(", ")}`;
   } else if (verdict === "NO MATCH") {
     vTag.className = "badge-verdict badge-nomatch";
     vSub.innerText = "NO MATCH FOUND";
   } else {
     vTag.className = "badge-verdict badge-inconclusive";
-    vSub.innerText = "ATTRIBUTION INCONCLUSIVE";
+    vSub.innerText = data.reason || "ATTRIBUTION INCONCLUSIVE";
   }
 
-  vReason.innerText = data.reason ? `DIAGNOSTIC LOG: ${data.reason}` : "";
+  const traceNote = traceModeNote(data);
+  const diagnostic = verdict === "INCONCLUSIVE" || !data.reason ? "" : `DIAGNOSTIC LOG: ${data.reason}`;
+  vReason.innerText = [diagnostic, traceNote].filter(Boolean).join("\n");
 
-  if (data.confidence_pct !== undefined) {
+  const attributionMade = verdict === "IDENTIFIED" || verdict === "COLLUSION_DETECTED";
+  if (attributionMade && data.confidence_pct !== undefined) {
     confBar.style.width = `${data.confidence_pct}%`;
     confVal.innerText = `${data.confidence_pct}%`;
+  } else {
+    confBar.style.width = "0%";
+    confVal.innerText = "N/A";
   }
   if (data.margin_pct !== undefined) {
     marginVal.innerText = `${data.margin_pct}%`;
@@ -245,29 +312,20 @@ function renderInvestigationResults(data) {
     };
 
     for (const [layerKey, ev] of Object.entries(data.layer_evidences)) {
-      let statusText = "N/A";
-      let statusClass = "evidence-status-na";
-
-      const evStatus = (ev.status || "").toUpperCase();
-      if (evStatus === "STRONG" || evStatus === "MODERATE" || evStatus === "ACTIVE") {
-        statusText = "PASS";
-        statusClass = "evidence-status-pass";
-      } else if (evStatus.includes("STRIPPED") || evStatus === "FAIL" || evStatus === "NOISE") {
-        statusText = "FAIL";
-        statusClass = "evidence-status-fail";
-      } else {
-        statusText = "N/A";
-        statusClass = "evidence-status-na";
-      }
+      const presentation = evidencePresentation(
+        ev.status,
+        layerKey !== "L4" || data.has_image_carrier === true,
+      );
 
       tableHtml += `
         <tr>
           <td><code>${layerKey}</code></td>
           <td>${layerNames[layerKey] || layerKey}</td>
-          <td><span class="${statusClass}">${statusText}</span></td>
+          <td><span class="${presentation.className}">${presentation.text}</span></td>
         </tr>
       `;
     }
+
 
     tableHtml += `</tbody></table>`;
     layerContainer.innerHTML = tableHtml;
@@ -280,11 +338,13 @@ function renderInvestigationResults(data) {
   (data.candidate_rankings || []).forEach((c, idx) => {
     const tr = document.createElement("tr");
     const isTop = idx === 0 && data.verdict === "IDENTIFIED";
+    const isSuspect = data.verdict === "COLLUSION_DETECTED" && (data.suspects || []).includes(c.recipient_id);
     tr.innerHTML = `
       <td>#${idx + 1}</td>
       <td>
         <b>${c.name}</b> <code>[${c.recipient_id}]</code>
         ${isTop ? '<span class="badge-verdict badge-identified" style="margin-left:0.5rem;">PRIMARY</span>' : ''}
+        ${isSuspect ? '<span class="badge-verdict badge-inconclusive" style="margin-left:0.5rem;">COLLUDER</span>' : ''}
       </td>
       <td><code>${c.score_pct}%</code></td>
     `;
@@ -469,17 +529,27 @@ function renderAttackResults(data) {
   if (verdict === "IDENTIFIED") {
     vTag.className = "badge-verdict badge-identified";
     vSub.innerText = `IDENTIFIED: ${data.leaker_name}`;
+  } else if (verdict === "COLLUSION_DETECTED") {
+    const suspects = data.suspect_names?.length ? data.suspect_names : (data.suspects || []);
+    vTag.className = "badge-verdict badge-inconclusive";
+    vSub.innerText = `COLLUSION: ${suspects.join(", ")}`;
   } else if (verdict === "NO MATCH") {
     vTag.className = "badge-verdict badge-nomatch";
     vSub.innerText = "NO MATCH";
   } else {
     vTag.className = "badge-verdict badge-inconclusive";
-    vSub.innerText = "INCONCLUSIVE";
+    vSub.innerText = data.reason || "INCONCLUSIVE";
   }
 
-  vDesc.innerText = data.attack_description ? `PROFILE: ${data.attack_description}` : "";
-  if (data.confidence_pct !== undefined) {
+  vDesc.innerText = [
+    data.attack_description ? `PROFILE: ${data.attack_description}` : "",
+    traceModeNote(data),
+  ].filter(Boolean).join("\n");
+  const attributionMade = verdict === "IDENTIFIED" || verdict === "COLLUSION_DETECTED";
+  if (attributionMade && data.confidence_pct !== undefined) {
     confVal.innerText = `${data.confidence_pct}%`;
+  } else {
+    confVal.innerText = "N/A";
   }
   if (data.margin_pct !== undefined) {
     marginVal.innerText = `${data.margin_pct}%`;
@@ -513,29 +583,20 @@ function renderAttackResults(data) {
     };
 
     for (const [layerKey, ev] of Object.entries(data.layer_evidences)) {
-      let statusText = "N/A";
-      let statusClass = "evidence-status-na";
-
-      const evStatus = (ev.status || "").toUpperCase();
-      if (evStatus === "STRONG" || evStatus === "MODERATE" || evStatus === "ACTIVE") {
-        statusText = "PASS";
-        statusClass = "evidence-status-pass";
-      } else if (evStatus.includes("STRIPPED") || evStatus === "FAIL" || evStatus === "NOISE") {
-        statusText = "FAIL";
-        statusClass = "evidence-status-fail";
-      } else {
-        statusText = "N/A";
-        statusClass = "evidence-status-na";
-      }
+      const presentation = evidencePresentation(
+        ev.status,
+        layerKey !== "L4" || data.has_image_carrier === true,
+      );
 
       tableHtml += `
         <tr>
           <td><code>${layerKey}</code></td>
           <td>${layerNames[layerKey] || layerKey}</td>
-          <td><span class="${statusClass}">${statusText}</span></td>
+          <td><span class="${presentation.className}">${presentation.text}</span></td>
         </tr>
       `;
     }
+
 
     tableHtml += `</tbody></table>`;
     layerContainer.innerHTML = tableHtml;
