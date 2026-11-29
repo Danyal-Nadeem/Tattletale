@@ -1,8 +1,10 @@
-import pytest
-from src.layers.l1_zerowidth import embed_l1, extract_l1, has_l1_fingerprint
-from src.layers.l2_whitespace import embed_l2, extract_l2, has_l2_fingerprint
-from src.attacks.text_attacks import strip_zero_width, normalize_whitespace, crop_excerpt
+import numpy as np
+
 from src.attacks.collusion import collusion_attack
+from src.attacks.image_attacks import crop_image_attack, rescale_image_attack
+from src.attacks.text_attacks import crop_excerpt, inject_typos, normalize_whitespace, strip_zero_width
+from src.layers.l1_zerowidth import embed_l1, extract_l1, has_l1_fingerprint
+from src.layers.l2_whitespace import embed_l2, has_l2_fingerprint
 
 
 def test_strip_zero_width_attack():
@@ -30,6 +32,24 @@ def test_crop_excerpt():
     words = cropped.split()
     assert len(words) < 50
     assert len(words) >= 10
+
+
+def test_inject_typos_is_seeded_and_changes_text():
+    text = "a" * 100
+
+    first = inject_typos(text, error_rate=0.10, seed=7)
+    second = inject_typos(text, error_rate=0.10, seed=7)
+
+    assert first == second
+    assert first != text
+
+
+def test_image_rescale_and_crop_attacks_change_carrier_dimensions():
+    image = np.zeros((100, 200, 3), dtype=np.uint8)
+
+    assert rescale_image_attack(image, 0.5).shape == (50, 100, 3)
+    assert rescale_image_attack(image, 2.0).shape == (200, 400, 3)
+    assert crop_image_attack(image, 0.20).shape == (80, 160, 3)
 
 
 def test_collusion_attack():

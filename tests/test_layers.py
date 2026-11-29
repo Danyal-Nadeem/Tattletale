@@ -1,8 +1,8 @@
-import pytest
 import numpy as np
+
 from src.layers.l1_zerowidth import embed_l1, extract_l1, has_l1_fingerprint
 from src.layers.l2_whitespace import embed_l2, extract_l2, has_l2_fingerprint
-from src.layers.l3_synonyms import embed_l3, extract_l3
+from src.layers.l3_synonyms import count_l3_capacity, derive_l3_site_key, embed_l3, extract_l3
 from src.layers.l4_dct_pdf import embed_dct_into_image, extract_dct_from_image
 
 
@@ -31,17 +31,19 @@ def test_layer2_whitespace():
 
 
 def test_layer3_synonyms():
-    # Uses trigger words: "begin" (0) / "start" (1), "purchase" (0) / "buy" (1), "utilize" (0) / "use" (1)
-    text = "We will begin to purchase equipment and utilize modern cryptographic tools."
-    bits = "101"  # "start", "purchase", "use"
+    text = (
+        "We begin early, purchase supplies, and utilize reliable tools. "
+        "It is essential to demonstrate accurate methods, obtain evidence, "
+        "and require careful review before analysts select a response."
+    )
+    bits = "101"
+    site_key = derive_l3_site_key("owner-key", "document-id")
+    capacity = count_l3_capacity(text, site_key)
+    watermarked = embed_l3(text, bits, site_key)
+    expected = (bits * ((capacity + len(bits) - 1) // len(bits)))[:capacity]
 
-    watermarked = embed_l3(text, bits)
-    assert "start" in watermarked.lower()
-    assert "purchase" in watermarked.lower()
-    assert "use" in watermarked.lower()
-
-    extracted = extract_l3(watermarked)
-    assert extracted.startswith("101")
+    assert capacity > 0
+    assert extract_l3(watermarked, site_key) == expected
 
 
 def test_layer4_dct_image():
