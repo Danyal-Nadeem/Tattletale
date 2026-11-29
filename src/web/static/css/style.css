@@ -123,6 +123,9 @@ main {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1.25rem;
+  /* Each card is as tall as its own content; stretching made the output card a
+     mostly empty box whenever the two sides held different amounts of content. */
+  align-items: start;
 }
 
 @media (max-width: 900px) {
