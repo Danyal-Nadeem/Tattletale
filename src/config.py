@@ -22,6 +22,7 @@ GENERATED_DIR.mkdir(parents=True, exist_ok=True)
 # Cryptographic & Codeword Settings
 DEFAULT_OWNER_KEY = "tattletale-master-secret-key-cs3002-fall2026"
 CODEWORD_BYTES = 8             # 64-bit HMAC codeword
+CODEWORD_BITS = CODEWORD_BYTES * 8  # Tardos code length in bits
 RS_ECC_BYTES = 8               # 8 bytes parity symbols for Reed-Solomon -> 16 bytes total
 SYNC_MARKER = b"\xA6\x59"      # 16-bit synchronization marker for frame alignment
 
@@ -29,6 +30,18 @@ SYNC_MARKER = b"\xA6\x59"      # 16-bit synchronization marker for frame alignme
 MIN_CONFIDENCE_THRESHOLD = 0.68       # Below 68% confidence -> INCONCLUSIVE
 MIN_MARGIN_THRESHOLD = 0.12           # Best candidate must beat second-best by at least 12%
 MIN_EXCERPT_WORDS = 8                 # Minimum word count to attempt attribution
+SINGLE_RECIPIENT_THRESHOLD = 0.80     # Stricter floor when only one recipient is registered (no margin gate possible)
+MIN_LAYER_BALANCE = 0.15              # A layer stream more lopsided than this carries no fingerprint
+MAX_CHANCE_P_VALUE = 1e-3             # Max Bonferroni-corrected p-value for the winning match
+
+# Tardos Accusation Stage
+TARDOS_EPSILON1 = 1e-3          # Target probability of accusing any innocent recipient
+TARDOS_PAIR_EPSILON1 = 1e-3     # Bonferroni-corrected false-accusation bound for the pair likelihood-ratio stage
+TARDOS_Z_FACTOR = 1.0           # Scale on the sqrt(2 ln(N / eps1)) accusation threshold
+TARDOS_MIN_VOTES = 2            # Min repeated observations of a codeword position, else erasure
+TARDOS_MIN_AGREEMENT = 0.6      # Min majority fraction for a position, else erasure
+TARDOS_MIXED_MIN_FRACTION = 0.25  # Min minority-vote fraction for a position to count as 'mixed' (two sources disagree)
+TARDOS_MIXED_MIN_COLUMNS = 4    # Mixed positions needed before they are used as coalition evidence
 
 # Layer Confidence Weights for Multi-Layer Fusion
 LAYER_WEIGHTS = {
