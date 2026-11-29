@@ -8,6 +8,8 @@ from datetime import datetime
 from typing import Dict, List, Any, Optional
 from pathlib import Path
 from src.config import DB_PATH
+from src.core.rs_codec import encode_codeword_frame
+from src.core.bit_stream import bytes_to_bits
 
 
 def get_connection(db_path: Path = DB_PATH) -> sqlite3.Connection:
@@ -146,6 +148,9 @@ def get_all_recipients_for_doc(doc_id: str) -> Dict[str, Dict[str, Any]]:
                 "codeword_hex": c_hex,
                 "codeword_bytes": c_bytes,
                 "codeword_bits": c_bits,
+                # The carriers embed the RS frame (sync + codeword + parity), not the
+                # bare codeword, so tracing must be able to match against the frame too.
+                "framed_bits": bytes_to_bits(encode_codeword_frame(c_bytes)),
                 "fingerprinted_text": r["fingerprinted_text"],
                 "pdf_path": r["pdf_path"],
             }
