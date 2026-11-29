@@ -42,21 +42,21 @@ def crop_excerpt(text: str, start_ratio: float = 0.25, length_ratio: float = 0.5
 def inject_typos(text: str, error_rate: float = 0.05, seed: int = 42) -> str:
     """
     Attack 4: Simulates manual transcription errors or OCR noise.
-    Randomly swaps, drops, or duplicates characters with error_rate probability.
+    Randomly alters, drops, or substitutes alphabetic characters with error_rate probability.
     """
-    random.seed(seed)
+    rng = random.Random(seed)
     chars = list(text)
     out = []
 
     for c in chars:
-        if c.isalpha() and random.random() < error_rate:
-            op = random.choice(["swap", "drop", "sub"])
+        if c.isalpha() and rng.random() < error_rate:
+            op = rng.choice(["swap", "drop", "sub"])
             if op == "swap":
                 out.append(chr(ord(c) ^ 1))
             elif op == "drop":
                 continue
             elif op == "sub":
-                out.append(random.choice("abcdefghijklmnopqrstuvwxyz"))
+                out.append(rng.choice("abcdefghijklmnopqrstuvwxyz"))
         else:
             out.append(c)
 
