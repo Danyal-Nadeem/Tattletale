@@ -1,6 +1,4 @@
-import pytest
 from src.tracing.scoring import evaluate_attribution
-from src.tracing.similarity import compute_similarity_scores
 
 
 def test_positive_attribution():
@@ -22,6 +20,8 @@ def test_positive_attribution():
     assert res.leaker_id == "U1"
     assert res.confidence_pct > 80.0
     assert res.margin > 0.20
+    assert res.suspects == ["U1"]
+    assert res.tardos_scores == []
 
 
 def test_inconclusive_on_weak_evidence():
@@ -42,3 +42,5 @@ def test_inconclusive_on_weak_evidence():
     # Must declare INCONCLUSIVE to avoid false accusations
     assert res.verdict == "INCONCLUSIVE"
     assert res.leaker_id is None
+    assert res.suspects == []
+    assert res.tardos_scores == []
