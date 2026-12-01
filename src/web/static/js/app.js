@@ -1,4 +1,42 @@
-// TATTLETALE - Forensic Analyst Evidence Console Script
+// Tattletale - Forensic Analyst Evidence Console Script
+
+function syncFileClearButton(inputEl) {
+  if (!inputEl || !inputEl.id) return;
+  const clearBtn = document.getElementById(`${inputEl.id}Clear`);
+  if (clearBtn) {
+    clearBtn.hidden = !(inputEl.files && inputEl.files.length > 0);
+  }
+}
+
+function clearFileInput(inputId) {
+  const inputEl = document.getElementById(inputId);
+  if (!inputEl) return;
+  inputEl.value = "";
+  syncFileClearButton(inputEl);
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatVerdictLabel(verdict) {
+  switch ((verdict || "").toUpperCase()) {
+    case "IDENTIFIED":
+      return "Identified";
+    case "COLLUSION_DETECTED":
+      return "Collusion detected";
+    case "NO MATCH":
+      return "No match";
+    case "INCONCLUSIVE":
+    default:
+      return "Inconclusive";
+  }
+}
 
 function switchTab(tabName) {
   document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
@@ -102,7 +140,7 @@ async function handleDistribute(e) {
   e.preventDefault();
   const btn = document.getElementById("btnDistribute");
   btn.disabled = true;
-  btn.innerText = "GENERATING COPIES...";
+  btn.innerText = "Generating copies...";
 
   const form = document.getElementById("distributeForm");
   const formData = new FormData(form);
@@ -135,13 +173,15 @@ async function handleDistribute(e) {
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td>
-          <b>${r.name}</b> <code>[${r.recipient_id}]</code><br>
-          <span style="color:var(--muted); font-size:11px;">${r.email}</span>
+          <strong>${escapeHtml(r.name)}</strong> <span class="cell-id">[${escapeHtml(r.recipient_id)}]</span>
+          <span class="cell-sub">${escapeHtml(r.email)}</span>
         </td>
-        <td><code>0x${r.codeword_hex.slice(0, 12)}...</code></td>
-        <td>
-          <a href="${r.txt_url}" class="btn btn-secondary btn-sm" target="_blank">TEXT</a>
-          <a href="${r.pdf_url}" class="btn btn-secondary btn-sm" target="_blank">PDF</a>
+        <td class="cell-mono">0x${escapeHtml(r.codeword_hex.slice(0, 12))}...</td>
+        <td class="col-right">
+          <div class="cell-actions">
+            <a href="${escapeHtml(r.txt_url)}" class="btn btn-secondary btn-sm" target="_blank">TXT</a>
+            <a href="${escapeHtml(r.pdf_url)}" class="btn btn-secondary btn-sm" target="_blank">PDF</a>
+          </div>
         </td>
       `;
       tbody.appendChild(tr);
@@ -153,7 +193,7 @@ async function handleDistribute(e) {
     alert("System error: " + err.message);
   } finally {
     btn.disabled = false;
-    btn.innerText = "GENERATE COPIES";
+    btn.innerText = "Generate copies";
   }
 }
 
@@ -176,7 +216,7 @@ async function handleInvestigate(e) {
   e.preventDefault();
   const btn = document.getElementById("btnInvestigate");
   btn.disabled = true;
-  btn.innerText = "RUNNING INVESTIGATION...";
+  btn.innerText = "Running investigation...";
 
   const form = document.getElementById("investigateForm");
   const formData = new FormData(form);
@@ -199,7 +239,7 @@ async function handleInvestigate(e) {
     alert("Telemetry failure: " + err.message);
   } finally {
     btn.disabled = false;
-    btn.innerText = "RUN INVESTIGATION";
+    btn.innerText = "Run investigation";
   }
 }
 
@@ -212,14 +252,14 @@ function evidencePresentation(status, carrierPresent) {
     case "STRONG":
     case "MODERATE":
     case "ACTIVE":
-      return { text: "PASS", className: "evidence-status-pass" };
+      return { text: "Pass", className: "evidence-status-pass" };
     case "STRIPPED/ABSENT":
     case "STRIPPED":
-      return { text: "STRIPPED", className: "evidence-status-fail" };
+      return { text: "Stripped", className: "evidence-status-fail" };
     case "WEAK_SIGNAL":
     case "NOISE":
     case "FAIL":
-      return { text: "WEAK", className: "evidence-status-na" };
+      return { text: "Weak", className: "evidence-status-na" };
     case "UNINFORMATIVE":
     case "ABSENT":
     default:
@@ -227,16 +267,58 @@ function evidencePresentation(status, carrierPresent) {
   }
 }
 
+function renderLayerEvidenceTable(container, layerEvidences, hasImageCarrier) {
+  container.innerHTML = "";
+  if (!layerEvidences) return;
+
+  const layerNames = {
+    L1: "Zero-Width Unicode",
+    L2: "Whitespace & Punctuation",
+    L3: "Synonyms (DistilBERT)",
+    L4: "PDF DCT Watermark"
+  };
+
+  let rowsHtml = "";
+  for (const [layerKey, ev] of Object.entries(layerEvidences)) {
+    const presentation = evidencePresentation(
+      ev.status,
+      layerKey !== "L4" || hasImageCarrier === true
+    );
+    rowsHtml += `
+      <tr>
+        <td class="cell-mono">${escapeHtml(layerKey)}</td>
+        <td>${escapeHtml(layerNames[layerKey] || layerKey)}</td>
+        <td class="col-right"><span class="${presentation.className}">${presentation.text}</span></td>
+      </tr>
+    `;
+  }
+
+  container.innerHTML = `
+    <div class="table-wrap">
+      <table class="evidence-table">
+        <thead>
+          <tr>
+            <th>Layer</th>
+            <th>Carrier</th>
+            <th class="col-right">Status</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+  `;
+}
+
 // How the text layers were matched: located in the owner's original (phase-locked) or blind.
 function traceModeNote(data) {
   const align = data.text_alignment || {};
   switch (data.trace_mode) {
     case "phase_locked":
-      return `TRACE: PHASE-LOCKED to the original document (${align.exact ? "exact" : "best-effort"} alignment, ${align.matched_tokens}/${align.excerpt_tokens} words).`;
+      return `Trace: Phase-locked to the original document (${align.exact ? "exact" : "best-effort"} alignment, ${align.matched_tokens}/${align.excerpt_tokens} words)`;
     case "mixed":
-      return "TRACE: PHASE-LOCKED for some layers, BLIND for the rest.";
+      return "Trace: Phase-locked for some layers, blind for the rest";
     case "blind":
-      return `TRACE: BLIND cyclic match${align.reason ? ` (${align.reason})` : ""}.`;
+      return `Trace: Blind cyclic match${align.reason ? ` (${align.reason})` : ""}`;
     default:
       return "";
   }
@@ -254,25 +336,25 @@ function renderInvestigationResults(data) {
   const marginVal = document.getElementById("marginVal");
 
   const verdict = data.verdict || "INCONCLUSIVE";
-  vTag.innerText = verdict;
+  vTag.innerText = formatVerdictLabel(verdict);
 
   if (verdict === "IDENTIFIED") {
     vTag.className = "badge-verdict badge-identified";
-    vSub.innerText = `LEAKER: ${data.leaker_name} [${data.leaker_id}]`;
+    vSub.innerText = `Leaker: ${data.leaker_name} [${data.leaker_id}]`;
   } else if (verdict === "COLLUSION_DETECTED") {
     const suspects = data.suspect_names?.length ? data.suspect_names : (data.suspects || []);
     vTag.className = "badge-verdict badge-inconclusive";
-    vSub.innerText = `COLLUSION: ${suspects.join(", ")}`;
+    vSub.innerText = `Collusion: ${suspects.join(", ")}`;
   } else if (verdict === "NO MATCH") {
     vTag.className = "badge-verdict badge-nomatch";
-    vSub.innerText = "NO MATCH FOUND";
+    vSub.innerText = "No match found";
   } else {
     vTag.className = "badge-verdict badge-inconclusive";
-    vSub.innerText = data.reason || "ATTRIBUTION INCONCLUSIVE";
+    vSub.innerText = data.reason || "Attribution inconclusive";
   }
 
   const traceNote = traceModeNote(data);
-  const diagnostic = verdict === "INCONCLUSIVE" || !data.reason ? "" : `DIAGNOSTIC LOG: ${data.reason}`;
+  const diagnostic = verdict === "INCONCLUSIVE" || !data.reason ? "" : `Diagnostic: ${data.reason}`;
   vReason.innerText = [diagnostic, traceNote].filter(Boolean).join("\n");
 
   const attributionMade = verdict === "IDENTIFIED" || verdict === "COLLUSION_DETECTED";
@@ -287,49 +369,11 @@ function renderInvestigationResults(data) {
     marginVal.innerText = `${data.margin_pct}%`;
   }
 
-  // Phase 5: Per-layer evidence as a clean table: Layer | Carrier | Status
-  const layerContainer = document.getElementById("layerGrid");
-  layerContainer.innerHTML = "";
-
-  if (data.layer_evidences) {
-    let tableHtml = `
-      <table class="evidence-table">
-        <thead>
-          <tr>
-            <th>Layer</th>
-            <th>Carrier</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-    `;
-
-    const layerNames = {
-      L1: "Zero-Width Unicode",
-      L2: "Whitespace & Punctuation",
-      L3: "Synonyms (DistilBERT)",
-      L4: "PDF DCT Watermark"
-    };
-
-    for (const [layerKey, ev] of Object.entries(data.layer_evidences)) {
-      const presentation = evidencePresentation(
-        ev.status,
-        layerKey !== "L4" || data.has_image_carrier === true,
-      );
-
-      tableHtml += `
-        <tr>
-          <td><code>${layerKey}</code></td>
-          <td>${layerNames[layerKey] || layerKey}</td>
-          <td><span class="${presentation.className}">${presentation.text}</span></td>
-        </tr>
-      `;
-    }
-
-
-    tableHtml += `</tbody></table>`;
-    layerContainer.innerHTML = tableHtml;
-  }
+  renderLayerEvidenceTable(
+    document.getElementById("layerGrid"),
+    data.layer_evidences,
+    data.has_image_carrier === true
+  );
 
   // Candidate correlation table
   const tbody = document.getElementById("candidateTableBody");
@@ -340,13 +384,13 @@ function renderInvestigationResults(data) {
     const isTop = idx === 0 && data.verdict === "IDENTIFIED";
     const isSuspect = data.verdict === "COLLUSION_DETECTED" && (data.suspects || []).includes(c.recipient_id);
     tr.innerHTML = `
-      <td>#${idx + 1}</td>
+      <td class="cell-mono">#${idx + 1}</td>
       <td>
-        <b>${c.name}</b> <code>[${c.recipient_id}]</code>
-        ${isTop ? '<span class="badge-verdict badge-identified" style="margin-left:0.5rem;">PRIMARY</span>' : ''}
-        ${isSuspect ? '<span class="badge-verdict badge-inconclusive" style="margin-left:0.5rem;">COLLUDER</span>' : ''}
+        <strong>${escapeHtml(c.name)}</strong> <span class="cell-id">[${escapeHtml(c.recipient_id)}]</span>
+        ${isTop ? '<span class="badge-verdict badge-identified badge-inline">Primary</span>' : ''}
+        ${isSuspect ? '<span class="badge-verdict badge-inconclusive badge-inline">Colluder</span>' : ''}
       </td>
-      <td><code>${c.score_pct}%</code></td>
+      <td class="col-right cell-mono">${escapeHtml(c.score_pct)}%</td>
     `;
     tbody.appendChild(tr);
   });
@@ -362,8 +406,8 @@ async function refreshAttackLab() {
     const res = await fetch("/api/documents");
     const data = await res.json();
     if (!data.documents || data.documents.length === 0) {
-      docSelect.innerHTML = '<option value="">-- No documents generated yet --</option>';
-      recipSelect.innerHTML = '<option value="">-- Generate copies in Setup first --</option>';
+      docSelect.innerHTML = '<option value="">No documents generated yet</option>';
+      recipSelect.innerHTML = '<option value="">Generate copies in Setup first</option>';
       return;
     }
 
@@ -396,7 +440,7 @@ async function refreshInvestigateDocs() {
     const data = await res.json();
     if (data.documents && data.documents.length > 0) {
       const currentVal = docSelect.value;
-      docSelect.innerHTML = '<option value="">-- Auto-scan all registered documents --</option>';
+      docSelect.innerHTML = '<option value="">Auto-scan all registered documents</option>';
       data.documents.forEach(d => {
         const opt = document.createElement("option");
         opt.value = d.doc_id;
@@ -420,7 +464,7 @@ async function loadRecipientsForAttack() {
 
   recipSelect.innerHTML = '<option value="">Loading manifest...</option>';
   if (!docId) {
-    recipSelect.innerHTML = '<option value="">-- Select document first --</option>';
+    recipSelect.innerHTML = '<option value="">Select document first</option>';
     return;
   }
 
@@ -450,7 +494,7 @@ async function handleAttack(e) {
   e.preventDefault();
   const btn = document.getElementById("btnExecuteAttack");
   btn.disabled = true;
-  btn.innerText = "RUNNING ATTACK...";
+  btn.innerText = "Running attack...";
 
   const docSelect = document.getElementById("attackDocSelect");
   const recipSelect = document.getElementById("attackRecipientSelect");
@@ -473,7 +517,7 @@ async function handleAttack(e) {
   if (!attackRadio) {
     alert("Select an attack vector.");
     btn.disabled = false;
-    btn.innerText = "RUN ATTACK";
+    btn.innerText = "Run attack";
     return;
   }
   const attackType = attackRadio.value;
@@ -481,7 +525,7 @@ async function handleAttack(e) {
   if (!docId || !recipId) {
     alert("Please generate document copies in Setup first, or select a document and recipient.");
     btn.disabled = false;
-    btn.innerText = "RUN ATTACK";
+    btn.innerText = "Run attack";
     return;
   }
 
@@ -508,7 +552,7 @@ async function handleAttack(e) {
     alert("Simulation failure: " + err.message);
   } finally {
     btn.disabled = false;
-    btn.innerText = "RUN ATTACK";
+    btn.innerText = "Run attack";
   }
 }
 
@@ -519,101 +563,67 @@ function renderAttackResults(data) {
   const vTag = document.getElementById("attackVerdictTag");
   const vSub = document.getElementById("attackVerdictSubtitle");
   const vDesc = document.getElementById("attackDescription");
+  const confBar = document.getElementById("attackConfidenceBar");
   const confVal = document.getElementById("attackConfVal");
   const marginVal = document.getElementById("attackMarginVal");
   const preview = document.getElementById("attackPreviewText");
 
   const verdict = data.verdict || "INCONCLUSIVE";
-  vTag.innerText = verdict;
+  vTag.innerText = formatVerdictLabel(verdict);
 
   if (verdict === "IDENTIFIED") {
     vTag.className = "badge-verdict badge-identified";
-    vSub.innerText = `IDENTIFIED: ${data.leaker_name}`;
+    vSub.innerText = `Identified: ${data.leaker_name}`;
   } else if (verdict === "COLLUSION_DETECTED") {
     const suspects = data.suspect_names?.length ? data.suspect_names : (data.suspects || []);
     vTag.className = "badge-verdict badge-inconclusive";
-    vSub.innerText = `COLLUSION: ${suspects.join(", ")}`;
+    vSub.innerText = `Collusion: ${suspects.join(", ")}`;
   } else if (verdict === "NO MATCH") {
     vTag.className = "badge-verdict badge-nomatch";
-    vSub.innerText = "NO MATCH";
+    vSub.innerText = "No match found";
   } else {
     vTag.className = "badge-verdict badge-inconclusive";
-    vSub.innerText = data.reason || "INCONCLUSIVE";
+    vSub.innerText = data.reason || "Attribution inconclusive";
   }
 
   vDesc.innerText = [
-    data.attack_description ? `PROFILE: ${data.attack_description}` : "",
+    data.attack_description ? `Profile: ${data.attack_description}` : "",
     traceModeNote(data),
   ].filter(Boolean).join("\n");
+
   const attributionMade = verdict === "IDENTIFIED" || verdict === "COLLUSION_DETECTED";
   if (attributionMade && data.confidence_pct !== undefined) {
+    if (confBar) confBar.style.width = `${data.confidence_pct}%`;
     confVal.innerText = `${data.confidence_pct}%`;
   } else {
+    if (confBar) confBar.style.width = "0%";
     confVal.innerText = "N/A";
   }
   if (data.margin_pct !== undefined) {
     marginVal.innerText = `${data.margin_pct}%`;
   }
-  if (preview && data.attacked_preview) {
-    preview.innerText = data.attacked_preview;
+  if (preview) {
+    preview.innerText = data.attacked_preview || "No preview available";
   }
 
-  // Per-layer evidence table
-  const layerContainer = document.getElementById("attackLayerGrid");
-  layerContainer.innerHTML = "";
-
-  if (data.layer_evidences) {
-    let tableHtml = `
-      <table class="evidence-table">
-        <thead>
-          <tr>
-            <th>Layer</th>
-            <th>Carrier</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-    `;
-
-    const layerNames = {
-      L1: "Zero-Width Unicode",
-      L2: "Whitespace & Punctuation",
-      L3: "Synonyms (DistilBERT)",
-      L4: "PDF DCT Watermark"
-    };
-
-    for (const [layerKey, ev] of Object.entries(data.layer_evidences)) {
-      const presentation = evidencePresentation(
-        ev.status,
-        layerKey !== "L4" || data.has_image_carrier === true,
-      );
-
-      tableHtml += `
-        <tr>
-          <td><code>${layerKey}</code></td>
-          <td>${layerNames[layerKey] || layerKey}</td>
-          <td><span class="${presentation.className}">${presentation.text}</span></td>
-        </tr>
-      `;
-    }
-
-
-    tableHtml += `</tbody></table>`;
-    layerContainer.innerHTML = tableHtml;
-  }
+  renderLayerEvidenceTable(
+    document.getElementById("attackLayerGrid"),
+    data.layer_evidences,
+    data.has_image_carrier === true
+  );
 }
 
 // 4. Audit Logs
 async function loadAuditLogs() {
   const tbody = document.getElementById("logsTableBody");
-  tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">LOADING AUDIT LOG...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="7" class="table-status">Loading audit log...</td></tr>';
 
   try {
     const res = await fetch("/api/logs");
     const data = await res.json();
 
     if (!data.logs || data.logs.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--muted);">NO ENTRIES IN AUDIT LOG.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="table-status">No entries in audit log</td></tr>';
       return;
     }
 
@@ -626,18 +636,18 @@ async function loadAuditLogs() {
       else if (verdict === "NO MATCH") badgeClass = "badge-nomatch";
 
       tr.innerHTML = `
-        <td><code>#${log.id.toString().padStart(4, '0')}</code></td>
-        <td><code>${log.doc_id || 'N/A'}</code></td>
-        <td><span class="badge-verdict ${badgeClass}">${verdict}</span></td>
-        <td><b>${log.identified_leaker}</b></td>
-        <td><code>${log.confidence_pct}%</code></td>
-        <td><code>${Math.round(log.margin * 100)}%</code></td>
-        <td style="color:var(--muted); font-size:11px;">${log.created_at}</td>
+        <td class="cell-mono">#${log.id.toString().padStart(4, '0')}</td>
+        <td class="cell-mono">${escapeHtml(log.doc_id || 'N/A')}</td>
+        <td><span class="badge-verdict ${badgeClass}">${formatVerdictLabel(verdict)}</span></td>
+        <td><strong>${escapeHtml(log.identified_leaker)}</strong></td>
+        <td class="col-right cell-mono">${escapeHtml(log.confidence_pct)}%</td>
+        <td class="col-right cell-mono">${Math.round(log.margin * 100)}%</td>
+        <td class="cell-mono" style="color:var(--muted);">${escapeHtml(log.created_at)}</td>
       `;
       tbody.appendChild(tr);
     });
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--danger);">Error loading audit log: ${err.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="table-status table-status-error">Error loading audit log: ${escapeHtml(err.message)}</td></tr>`;
   }
 }
 
@@ -654,11 +664,15 @@ document.addEventListener("DOMContentLoaded", () => {
   loadSampleDoc("exam");
   loadRecipientsForAttack();
 
-  // Attack row selection styling
+  // Sync attack row selection state
+  const syncSelectedAttackRow = () => {
+    document.querySelectorAll('.attack-row').forEach(row => row.classList.remove('selected'));
+    const checked = document.querySelector('.attack-row input[type="radio"]:checked');
+    checked?.closest('.attack-row')?.classList.add('selected');
+  };
+
+  syncSelectedAttackRow();
   document.querySelectorAll('.attack-row input[type="radio"]').forEach(radio => {
-    radio.addEventListener('change', () => {
-      document.querySelectorAll('.attack-row').forEach(row => row.classList.remove('selected'));
-      radio.closest('.attack-row')?.classList.add('selected');
-    });
+    radio.addEventListener('change', syncSelectedAttackRow);
   });
 });

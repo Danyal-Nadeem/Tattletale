@@ -48,3 +48,5 @@ eval_results/
 data/
 temp/
 *.bak
+*.pdf
+scripts/
