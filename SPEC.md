@@ -252,6 +252,7 @@ In scope and implemented:
 Explicitly out of scope for a course prototype, and therefore **not** claimed:
 
 - Authentication and authorisation. Every `/api/*` route is open.
-- Production key management: the owner key is a form field with a default constant, stored in plaintext
-  in SQLite.
+- Production key management: the owner key comes from the `TATTLETALE_OWNER_KEY` environment variable
+  (falling back to a public development constant), can be overridden per request by a form field, and is
+  stored in plaintext in SQLite.
 - Tamper-evident audit logging and evidence retention (the audit table is a plain mutable table).

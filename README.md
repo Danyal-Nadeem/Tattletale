@@ -1,234 +1,270 @@
-# 🕵️ Tattletale
-### *Tracing Leaked Documents Using Multi-Layer Invisible Fingerprints*
+<div align="center">
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12" />
-  <img src="https://img.shields.io/badge/FastAPI-0.135-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/Course-CS3002_InfoSec-blue?style=for-the-badge" alt="CS3002" />
-  <img src="https://img.shields.io/badge/Defense_Layers-4_Independent-green?style=for-the-badge" alt="4 Defense Layers" />
-  <img src="https://img.shields.io/badge/Tests-68_passing-brightgreen?style=for-the-badge" alt="68 tests" />
+# Tattletale
+
+**Find out who leaked the document.**
+
+Every recipient gets a copy that looks identical. Each copy carries an invisible, keyed fingerprint.
+When one leaks, by copy-paste, a short excerpt or a screenshot, Tattletale traces it back to the person who leaked it.
+
+<p>
+  <img src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/FastAPI-web_app-009688?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/DistilBERT-masked_LM-FFD21E?logo=huggingface&logoColor=black" alt="DistilBERT">
+  <img src="https://img.shields.io/badge/tests-68_passing-2ea44f" alt="68 tests passing">
+  <img src="https://img.shields.io/badge/CS3002-Information_Security-555" alt="CS3002 Information Security">
 </p>
 
----
+<img src="docs/images/investigate.png" alt="Investigate tab: a leaked copy traced to Dr. Sara Malik with 100% confidence, with all three text layers passing" width="900">
 
-## 👥 Course & Team Information
-
-- **Course:** CS3002 Information Security (Fall 2026) | Section **BCS-7H**
-- **Institution:** FAST - National University of Computer and Emerging Sciences (NUCES)
-- **Team Members:**
-  - **Muhammad Hassan Abaid** (`23L-0584`)
-  - **Danyal Ahmed** (`23L-0746`)
-  - **Muneeb ur Rehman** (`23L-0511`)
-- **Project Type:** Prototype Security Product (Group)
-- **Submission Date:** November 2026
+</div>
 
 ---
 
-## 📖 Problem Statement
+## Contents
 
-When a confidential document (an exam paper, a board memo, a pre-release spec) goes to several
-authorized recipients, access control stops mattering the moment someone opens the file. From then on
-the content can be copy-pasted into a chat app, quoted as a short excerpt, or photographed off a screen,
-and every recipient held an identical file, so nothing identifies the source of the leak.
+- [The problem](#the-problem)
+- [How it works](#how-it-works)
+- [Results](#results)
+- [Getting started](#getting-started)
+- [Deployment](#deployment)
+- [Technical details](#technical-details)
+- [Known limitations](#known-limitations)
+- [Repository layout](#repository-layout)
+- [Team](#team)
 
-Intelligence services solved this with the **canary trap**: give each suspect a subtly different copy.
-Tattletale automates that idea with a keyed cryptographic fingerprint and four independent embedding
-layers, then attributes a leak back to one recipient — or formally refuses to name anyone.
+## The problem
 
----
+A confidential document such as an exam paper, a board memo or a pre-release spec goes to several people.
+Access control stops mattering as soon as someone opens the file: the text can be pasted into a chat app,
+quoted in part or photographed off a screen. Everyone held the same file, so nothing points to the source.
 
-## 🛡️ Architecture
+Intelligence services solved this with the **canary trap**: give each suspect a slightly different copy.
+Tattletale automates the idea with a cryptographic fingerprint spread across four independent layers. It
+names the leaker when the evidence is strong, and refuses to name anyone when it is not.
 
-```
-                        ┌──────────────────────────────────────────────┐
-                        │       Master Document + Recipient List       │
-                        └──────────────────────┬───────────────────────┘
-                                               ▼
-                               [ Codeword Engine: src/core ]
-                     Tardos probabilistic fingerprinting code (64 bits),
-                     each bit derived from HMAC-SHA256(owner_key, doc_id, …)
-                        + Reed-Solomon framing (sync + parity = 144 bits)
-                                               │
-          ┌────────────────┬───────────────────┼───────────────────┐
-          ▼                ▼                   ▼                   ▼
-     [ Layer 1 ]      [ Layer 2 ]         [ Layer 3 ]         [ Layer 4 ]
-   Zero-Width       Whitespace          DistilBERT-scored    2D Block-DCT
-    Unicode         (space / NBSP)      keyed synonym swaps  spread spectrum
-          └────────────────┴───────────────────┴───────────────────┘
-                                               ▼
-                           Per-recipient fingerprinted TXT + PDF
+## How it works
+
+| 1. Distribute | 2. Investigate | 3. Attack Lab |
+|:---:|:---:|:---:|
+| <img src="docs/images/distribute.png" alt="Distribute tab" width="280"> | <img src="docs/images/investigate.png" alt="Investigate tab" width="280"> | <img src="docs/images/attack-lab.png" alt="Attack Lab tab" width="280"> |
+| Generate one fingerprinted TXT and PDF per recipient. | Paste a leaked excerpt or upload a file or screenshot, and get a verdict. | Sanitize a copy the way a leaker would, and check that it still traces. |
+
+```mermaid
+flowchart LR
+    A["Document +<br/>recipient list"] --> B["Codeword engine<br/>Tardos code from HMAC-SHA256<br/>+ Reed-Solomon framing"]
+    B --> L1["L1<br/>Zero-width Unicode"]
+    B --> L2["L2<br/>Space / NBSP"]
+    B --> L3["L3<br/>DistilBERT-checked<br/>synonym swaps"]
+    B --> L4["L4<br/>DCT watermark<br/>in PDF pages"]
+    L1 & L2 & L3 & L4 --> C["One fingerprinted<br/>copy per recipient"]
 ```
 
-### Layer breakdown
+Each layer is built to survive a different kind of leak:
 
-| Layer | Technique | Carries | Survives | Defeated by |
-|---|---|---|---|---|
-| **L1** | Zero-width Unicode, 2 bits per symbol (`U+200B/200C/200D/FEFF`) | RS frame | Copy-paste, email, chat | Sanitisers that strip zero-width code points; screenshots |
-| **L2** | Space vs non-breaking space (`U+00A0`) modulation | RS frame | Copy-paste, zero-width stripping | Whitespace normalisation; screenshots |
-| **L3** | Keyed synonym substitution, 187 curated pairs, each swap site gated by a **DistilBERT masked-LM** naturalness check | Bare 64-bit codeword | Zero-width stripping, whitespace normalisation, retyping, OCR | Paraphrasing; documents with too few swap sites |
-| **L4** | Differential mid-frequency DCT coefficients of 8×8 blocks in rendered pages | RS frame | JPEG down to Q25, rescaling, cropping, noise, skew (with the original as reference) | Blind perspective skew; heavy cropping |
+| Layer | Technique | Survives | Defeated by |
+|---|---|---|---|
+| **L1** | Zero-width Unicode characters, 2 bits per symbol | Copy-paste, email, chat apps | Tools that strip zero-width characters; screenshots |
+| **L2** | Normal space vs non-breaking space | Copy-paste, zero-width stripping | Whitespace normalisation; screenshots |
+| **L3** | Keyed synonym swaps (187 pairs), each one checked for naturalness by DistilBERT | Stripping, normalisation, retyping, OCR of screenshots | Paraphrasing; documents with too few swap sites |
+| **L4** | Spread-spectrum watermark in mid-frequency DCT coefficients of rendered pages | JPEG down to Q25, rescaling, cropping, noise, skew | Blind perspective skew; heavy cropping |
 
-### Why the codeword is a Tardos code
+When a leak comes in, the surviving bits are matched against **every** registered recipient. A name is
+returned only if every statistical gate passes; otherwise the verdict is `INCONCLUSIVE`.
 
-A plain HMAC codeword is unforgeable but says nothing when two recipients **blend their copies** to erase
-the marks. Tattletale derives each recipient's bits from an arcsine-biased Tardos construction whose
-randomness comes from `HMAC-SHA256(owner_key, …)`. The result keeps unforgeability — nobody without the
-owner key can compute another recipient's codeword, so framing is impossible — while allowing an
-accusation statistic that can name **both** colluders rather than guessing one.
+## Results
 
----
+Measured by the benchmark suite. The full tables are in [`EVALUATION.md`](EVALUATION.md), generated with
+the RNG seed and git commit recorded.
 
-## 🔍 Forensic tracing
+| Scenario | Result |
+|---|---|
+| Excerpts of 30+ words | **100%** correct attribution |
+| 15-word excerpts | 60% correct, the rest safely inconclusive |
+| Strip zero-width / normalise whitespace / both / 40% crop | **100%** each |
+| Screenshot through JPEG Q25, 50–200% rescale, 20% crop, noise, skew | Identified (aligned to the original) |
+| Retyping with 2%, 5% or 10% character errors | **100%** each |
+| Documents that were never fingerprinted | **0** false accusations |
+| Two colluders blending their copies (810-word document) | Exact pair named in 50–70% of runs, **0** innocents accused |
 
-1. **Alignment (non-blind).** The owner holds the original, so Tattletale aligns to it before reading bits.
-   - Text: `src/tracing/text_align.py` locates the excerpt inside the original after normalising away
-     zero-width characters, NBSP and case, and returns the per-layer bit offset. Matching is then
-     **phase-locked** — each recovered bit is compared against a known codeword index instead of
-     maximising over all 64 cyclic shifts. That removes the shift penalty from the statistics and makes
-     short excerpts decisive.
-   - Images: `src/tracing/image_align.py` uses SIFT/ORB features and a homography to unwarp a screenshot
-     onto the original page raster before DCT extraction.
-   - When no original is available, both paths fall back to a blind cyclic match, and the UI says which
-     mode produced the verdict.
-2. **Per-layer extraction** into bit strings, with per-bit erasures where the signal is too weak to call.
-3. **Evidence fusion.** Layer weights (`LAYER_WEIGHTS`) are scaled by `bits_recovered / 64`, so a layer
-   that recovered a fragment cannot outvote a layer that recovered a full codeword.
-4. **Tardos accusation stage.** Scores every recipient; two or more above threshold, or a significant
-   pair likelihood ratio, yields `COLLUSION_DETECTED` with a suspect list.
+## Getting started
 
-### The "no false accusation" gates
+Requires **Python 3.11+**.
 
-A verdict of `IDENTIFIED` requires **all** of these, and any one of them failing yields `INCONCLUSIVE`:
+<details open>
+<summary><b>Windows (PowerShell)</b></summary>
 
-| Gate | Constant | Meaning |
-|---|---|---|
-| Layer balance | `MIN_LAYER_BALANCE = 0.15` | A near all-zero or all-one stream is not a fingerprint. Plain text has no NBSP, so L2 reads as a run of zeros that would otherwise correlate with whichever codeword shares that bias. |
-| Chance probability | `MAX_CHANCE_P_VALUE = 1e-3` | Binomial p-value of the winning match, Bonferroni-corrected for every recipient tested and every layer fused. |
-| Confidence floor | `MIN_CONFIDENCE_THRESHOLD = 0.68` | Fused, chance-corrected similarity. |
-| Separation margin | `MIN_MARGIN_THRESHOLD = 0.12` | Best must beat runner-up. |
-| Sole recipient | `SINGLE_RECIPIENT_THRESHOLD = 0.80` | Stricter floor when there is no runner-up to compare against. |
+```powershell
+git clone https://github.com/Danyal-Nadeem/Tattletale.git
+cd Tattletale
+python -m venv .venv
+.venv\Scripts\pip install --index-url https://download.pytorch.org/whl/cpu torch
+.venv\Scripts\pip install -r requirements.txt
 
-Similarity is chance-corrected as $s' = \max(0,\, 2s - 1)$, because a random stream already matches any
-codeword at about 50%.
+$env:PYTHONPATH = "."
+.venv\Scripts\python -m uvicorn src.web.app:app --host 127.0.0.1 --port 8000
+```
+</details>
 
----
-
-## 🧪 Attack Lab
-
-Six adversarial vectors, runnable live from the web UI against any distributed copy:
-
-| # | Attack | Tests |
-|---|---|---|
-| 1 | Strip zero-width Unicode | L2/L3/L4 survival |
-| 2 | Normalize whitespace & punctuation | L1/L3/L4 survival |
-| 3 | Strip both L1 and L2 | L3 standalone attribution |
-| 4 | 40% partial crop | Alignment and excerpt recovery |
-| 5 | Lossy JPEG (Q=25%) | L4 DCT survival |
-| 6 | Two-party collusion | Tardos coalition detection |
-
----
-
-## 🚀 Quickstart
-
-### 1. Install
-
-Python 3.11+ required.
+<details>
+<summary><b>macOS / Linux</b></summary>
 
 ```bash
 git clone https://github.com/Danyal-Nadeem/Tattletale.git
 cd Tattletale
-
 python3 -m venv .venv
+.venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu torch
 .venv/bin/pip install -r requirements.txt
-```
 
-> **Note on PyTorch.** L3 runs DistilBERT on CPU. Installing `torch` from PyPI pulls the CUDA build and
-> roughly 3 GB of unused NVIDIA libraries. Prefer the CPU wheel:
-> ```bash
-> .venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu torch
-> ```
-> The model (`distilbert-base-uncased`, ~260 MB) downloads on first use and is cached afterwards.
-
-> **Optional: Tesseract.** OCR of leaked screenshots needs the system `tesseract` binary
-> (`sudo apt install tesseract-ocr`). Without it, image tracing still works through the L4 DCT
-> watermark; only the OCR text-recovery path reports `SKIPPED`.
-
-### 2. Run the web app
-
-```bash
 PYTHONPATH=. .venv/bin/python -m uvicorn src.web.app:app --host 127.0.0.1 --port 8000
 ```
+</details>
 
-Open `http://127.0.0.1:8000`. Tabs: **Distribute**, **Investigate**, **Attack Lab**, **Audit Logs**.
+Open <http://127.0.0.1:8000>. Click **Exam preset**, then **Generate copies**, then paste any copy's text into
+**Investigate**.
 
-> **Deploying.** Set the `TATTLETALE_OWNER_KEY` environment variable to a long random secret, for example
-> the output of `python -c "import secrets; print(secrets.token_hex(32))"`. Without it the app falls back
-> to a development key that is public in this repository, and anyone who reads it can compute every
-> recipient's codeword.
+> [!NOTE]
+> - **Install `torch` first, from the CPU index as shown.** The default PyPI build pulls about 3 GB of unused NVIDIA libraries.
+> - The DistilBERT model (`distilbert-base-uncased`, ~260 MB) downloads the first time L3 runs and is cached after that.
+> - **Tesseract is optional.** It is only needed for reading text out of screenshots (OCR). Without it, screenshots still trace through the L4 watermark.
 
-### 3. Tests and benchmarks
+### Tests and benchmarks
 
 ```bash
-PYTHONPATH=. .venv/bin/python -m pytest tests/ -q          # 68 tests
-PYTHONPATH=. .venv/bin/python -m eval.benchmark            # print all benchmark tables
-PYTHONPATH=. .venv/bin/python -m eval.benchmark --emit-markdown EVALUATION.md
+PYTHONPATH=. python -m pytest tests/ -q                               # 68 tests
+PYTHONPATH=. python -m eval.benchmark                                 # print the benchmark tables
+PYTHONPATH=. python -m eval.benchmark --emit-markdown EVALUATION.md   # regenerate the report
 ```
 
-`EVALUATION.md` is **generated**, not hand-written: every table in it comes from the command above, which
-stamps the run with a UTC timestamp, the RNG seed and the git commit. Do not edit it by hand.
+`EVALUATION.md` is generated by the last command. Don't edit it by hand.
 
----
+## Deployment
 
-## 📊 Measured results
+> [!IMPORTANT]
+> Set **`TATTLETALE_OWNER_KEY`** to a long random secret before deploying:
+>
+> ```bash
+> python -c "import secrets; print(secrets.token_hex(32))"
+> ```
+>
+> Without it the app falls back to a development key that is public in this repository. Anyone who reads
+> it can compute every recipient's codeword and frame them.
 
-From the generated report. Figures are reproducible with the seed recorded in `EVALUATION.md`.
+> [!WARNING]
+> **There is no login.** Every page and `/api/*` route is open, so anyone with the URL can see the
+> registered documents, recipient names and emails, and the audit log, and can download every copy.
+> A public deployment is fine for a demo with the sample presets. Don't upload real confidential documents
+> unless the app sits behind access control, such as your host's password protection or a private network.
 
-| Scenario | Result |
+| | |
 |---|---|
-| Excerpts of 30 words or more | 100% correct attribution |
-| 15-word excerpts | 60% correct, remainder safely inconclusive |
-| Strip zero-width / normalise whitespace / both / 40% crop | 100% each |
-| L4 through JPEG Q25, rescale 50–200%, 20% crop, noise, skew | IDENTIFIED (reference-aligned) |
-| Retyping noise at 2%, 5%, 10% character error | 100% each |
-| Untracked documents | 0 false accusations |
-| 2-party collusion, 810-word carrier | 50–70% name the exact pair, 0 innocents accused |
+| **Start command** | `uvicorn src.web.app:app --host 0.0.0.0 --port $PORT`, run from the repository root with `PYTHONPATH=.` |
+| **Memory** | About 1.4 GB once DistilBERT is loaded. Plan for at least 2 GB. |
+| **Storage** | The SQLite registry and generated copies are written to `data/`. Put it on a persistent disk; otherwise every redeploy erases all documents and audit logs. |
+| **Optional system package** | `tesseract-ocr` for the screenshot OCR path |
 
-Screenshots of every feature, captured from a live run, are in [`screenshots/`](screenshots/).
-Sample upload fixtures are in [`demo_assets/`](demo_assets/).
+## Technical details
 
----
+<details>
+<summary><b>Why the codeword is a Tardos code</b></summary>
 
-## ⚠️ Known limitations
+A plain HMAC codeword can't be forged, but it says nothing when two recipients **blend their copies** to
+erase the marks. Tattletale derives each recipient's bits from an arcsine-biased Tardos construction whose
+randomness comes from `HMAC-SHA256(owner_key, …)`. Nobody without the owner key can compute another
+recipient's codeword, so framing is impossible, and the accusation statistic can name **both** colluders
+instead of guessing one.
 
-These are measured, not hypothetical, and are reported rather than hidden:
+The 64-bit codeword is wrapped in a Reed-Solomon frame (sync marker + parity, 144 bits) for L1, L2 and L4.
+L3 carries the bare codeword.
+</details>
 
-1. **Paraphrasing defeats every layer.** Rewriting the document in different words removes the text
-   carriers entirely. Documented as out of scope in the project proposal.
-2. **L3 needs enough swap sites.** Standalone L3 attribution needs about 12 keyed sites at 4 recipients
-   and 15 at 20 recipients. A short, synonym-poor document falls below that and returns inconclusive.
-3. **Three-party collusion.** At 64 bits, naming all three colluders is information-theoretically out of
-   reach; the system reports a partial result or inconclusive, never a guess.
-4. **Blind perspective skew.** A skewed photo without the original page available cannot be realigned;
-   with the original it traces at full confidence.
-5. **Key handling is course-scope.** The owner key is a form field with a default in `src/config.py`.
-   Production key management is explicitly a non-goal of this project.
+<details>
+<summary><b>Tracing pipeline</b></summary>
 
----
+1. **Alignment.** The owner holds the original, so Tattletale aligns to it before reading any bits.
+   - Text: [`text_align.py`](src/tracing/text_align.py) finds the excerpt inside the original after
+     normalising away zero-width characters, NBSP and case, and returns each layer's bit offset. Each
+     recovered bit is then compared against a known codeword position instead of trying all 64 cyclic shifts,
+     which is what makes short excerpts decisive.
+   - Images: [`image_align.py`](src/tracing/image_align.py) uses SIFT/ORB features and a homography to unwarp
+     a screenshot onto the original page before DCT extraction.
+   - With no original available, both fall back to a blind cyclic match, and the UI says which mode was used.
+2. **Per-layer extraction** into bit strings, with erasures where the signal is too weak to call.
+3. **Evidence fusion.** Layer weights are scaled by `bits_recovered / 64`, so a layer that recovered a
+   fragment can't outvote one that recovered a full codeword.
+4. **Tardos accusation.** Every recipient is scored. Two or more above the threshold, or a significant pair
+   likelihood ratio, gives `COLLUSION_DETECTED` with a suspect list.
+</details>
 
-## 📂 Repository layout
+<details>
+<summary><b>The "no false accusation" gates</b></summary>
+
+`IDENTIFIED` requires **all** of these. If any one fails, the verdict is `INCONCLUSIVE`.
+
+| Gate | Constant | Meaning |
+|---|---|---|
+| Layer balance | `MIN_LAYER_BALANCE = 0.15` | A near all-zero or all-one stream is not a fingerprint. Plain text has no NBSP, so L2 would otherwise read as a run of zeros. |
+| Chance probability | `MAX_CHANCE_P_VALUE = 1e-3` | Binomial p-value of the winning match, Bonferroni-corrected for every recipient and layer tested. |
+| Confidence floor | `MIN_CONFIDENCE_THRESHOLD = 0.68` | Fused, chance-corrected similarity. |
+| Separation margin | `MIN_MARGIN_THRESHOLD = 0.12` | The best match must beat the runner-up. |
+| Sole recipient | `SINGLE_RECIPIENT_THRESHOLD = 0.80` | A stricter floor when there is no runner-up to compare against. |
+
+Similarity is chance-corrected as $s' = \max(0,\, 2s - 1)$, because a random stream already matches any
+codeword about 50% of the time.
+</details>
+
+<details>
+<summary><b>Attack Lab vectors</b></summary>
+
+| # | Attack | What it tests |
+|---|---|---|
+| 1 | Strip zero-width Unicode | L2, L3 and L4 survival |
+| 2 | Normalise whitespace and punctuation | L1, L3 and L4 survival |
+| 3 | Strip both L1 and L2 | L3 attribution on its own |
+| 4 | 40% partial crop | Alignment and excerpt recovery |
+| 5 | Lossy JPEG (Q=25%) | L4 DCT survival |
+| 6 | Two-party collusion | Tardos coalition detection |
+</details>
+
+## Known limitations
+
+These are measured, not hypothetical:
+
+1. **Paraphrasing defeats every layer.** Rewording removes the text carriers entirely. Out of scope, as stated in the proposal.
+2. **L3 needs enough swap sites.** On its own, L3 needs about 12 keyed sites for 4 recipients and 15 for 20. A short, synonym-poor document returns inconclusive.
+3. **Three-party collusion.** With 64 bits, naming all three colluders is out of reach; the system reports a partial result or inconclusive, never a guess.
+4. **Blind perspective skew.** A skewed photo can't be realigned without the original page. With the original, it traces at full confidence.
+5. **No authentication.** All routes are open. See [Deployment](#deployment).
+6. **Key management is basic.** There is one owner key, read from `TATTLETALE_OWNER_KEY`. Rotation and per-tenant keys are out of scope.
+
+## Repository layout
 
 ```
 src/
-  config.py          Thresholds, weights, paths, codeword parameters
-  core/              HMAC, Tardos codes, Reed-Solomon codec, bit streams
-  layers/            L1 zero-width, L2 whitespace, L3 synonyms, L4 DCT/PDF
-  tracing/           text alignment, image alignment, similarity, scoring, Tardos recovery
-  attacks/           text, image and collusion attack simulators
-  storage/           SQLite registry and audit log
-  web/               FastAPI app, templates, static assets
-eval/benchmark.py    Reproducible benchmark suite; generates EVALUATION.md
-tests/               68 unit and integration tests
-specs/               Implementation specs for the major subsystems
-demo_assets/         Sample .docx / .txt / .png fixtures for the upload paths
-screenshots/         Captured UI evidence, one per feature
+  config.py        thresholds, weights, paths, codeword parameters
+  core/            HMAC, Tardos codes, Reed-Solomon codec, bit streams
+  layers/          L1 zero-width, L2 whitespace, L3 synonyms, L4 DCT/PDF
+  tracing/         text and image alignment, similarity, scoring, Tardos recovery
+  attacks/         text, image and collusion attack simulators
+  storage/         SQLite registry and audit log
+  web/             FastAPI app, template, CSS and JS
+eval/benchmark.py  reproducible benchmark suite, generates EVALUATION.md
+tests/             68 unit and integration tests
+specs/             implementation specs for the major subsystems
+demo_assets/       sample .docx, .txt and .png files for the upload paths
+docs/images/       README screenshots
+screenshots/       per-feature evidence captured for the course presentation (earlier UI)
 ```
+
+More detail: [`SPEC.md`](SPEC.md) (implementation) and [`Tattletale_Design_Brief.md`](Tattletale_Design_Brief.md) (original design).
+
+## Team
+
+**CS3002 Information Security**, Fall 2026, section BCS-7H
+FAST National University of Computer and Emerging Sciences (NUCES), November 2026
+
+| Name | Roll no. |
+|---|---|
+| Muhammad Hassan Abaid | 23L-0584 |
+| Danyal Ahmed | 23L-0746 |
+| Muneeb ur Rehman | 23L-0511 |
