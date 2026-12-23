@@ -1,11 +1,19 @@
-// Tattletale - Forensic Analyst Evidence Console Script
+// Tattletale web console
 
 function syncFileClearButton(inputEl) {
   if (!inputEl || !inputEl.id) return;
+  const hasFile = !!(inputEl.files && inputEl.files.length > 0);
   const clearBtn = document.getElementById(`${inputEl.id}Clear`);
   if (clearBtn) {
-    clearBtn.hidden = !(inputEl.files && inputEl.files.length > 0);
+    clearBtn.hidden = !hasFile;
   }
+
+  // Show the chosen file's name in the drop box
+  const nameEl = document.getElementById(`${inputEl.id}Name`);
+  if (nameEl) {
+    nameEl.textContent = hasFile ? inputEl.files[0].name : "Choose a file or drag it here";
+  }
+  inputEl.closest(".dropzone")?.classList.toggle("has-file", hasFile);
 }
 
 function clearFileInput(inputId) {
@@ -176,7 +184,7 @@ async function handleDistribute(e) {
           <strong>${escapeHtml(r.name)}</strong> <span class="cell-id">[${escapeHtml(r.recipient_id)}]</span>
           <span class="cell-sub">${escapeHtml(r.email)}</span>
         </td>
-        <td class="cell-mono">0x${escapeHtml(r.codeword_hex.slice(0, 12))}...</td>
+        <td class="cell-mono codeword">0x${escapeHtml(r.codeword_hex.slice(0, 12))}...</td>
         <td class="col-right">
           <div class="cell-actions">
             <a href="${escapeHtml(r.txt_url)}" class="btn btn-secondary btn-sm" target="_blank">TXT</a>
@@ -190,7 +198,7 @@ async function handleDistribute(e) {
     updateDocumentDropdowns(data.doc_id, data.title);
 
   } catch (err) {
-    alert("System error: " + err.message);
+    alert("Could not generate copies: " + err.message);
   } finally {
     btn.disabled = false;
     btn.innerText = "Generate copies";
@@ -236,7 +244,7 @@ async function handleInvestigate(e) {
     renderInvestigationResults(data);
 
   } catch (err) {
-    alert("Telemetry failure: " + err.message);
+    alert("Investigation failed: " + err.message);
   } finally {
     btn.disabled = false;
     btn.innerText = "Run investigation";
@@ -278,35 +286,26 @@ function renderLayerEvidenceTable(container, layerEvidences, hasImageCarrier) {
     L4: "PDF DCT Watermark"
   };
 
-  let rowsHtml = "";
+  const tileState = { Pass: "is-pass", Stripped: "is-fail", Weak: "is-weak" };
+
+  let tilesHtml = "";
   for (const [layerKey, ev] of Object.entries(layerEvidences)) {
     const presentation = evidencePresentation(
       ev.status,
       layerKey !== "L4" || hasImageCarrier === true
     );
-    rowsHtml += `
-      <tr>
-        <td class="cell-mono">${escapeHtml(layerKey)}</td>
-        <td>${escapeHtml(layerNames[layerKey] || layerKey)}</td>
-        <td class="col-right"><span class="${presentation.className}">${presentation.text}</span></td>
-      </tr>
+    tilesHtml += `
+      <div class="layer-tile ${tileState[presentation.text] || "is-na"}">
+        <div class="layer-tile-top">
+          <span class="layer-chip">${escapeHtml(layerKey)}</span>
+          <span class="${presentation.className}">${presentation.text}</span>
+        </div>
+        <div class="layer-tile-name">${escapeHtml(layerNames[layerKey] || layerKey)}</div>
+      </div>
     `;
   }
 
-  container.innerHTML = `
-    <div class="table-wrap">
-      <table class="evidence-table">
-        <thead>
-          <tr>
-            <th>Layer</th>
-            <th>Carrier</th>
-            <th class="col-right">Status</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    </div>
-  `;
+  container.innerHTML = `<div class="layer-tiles">${tilesHtml}</div>`;
 }
 
 // How the text layers were matched: located in the owner's original (phase-locked) or blind.
@@ -383,6 +382,7 @@ function renderInvestigationResults(data) {
     const tr = document.createElement("tr");
     const isTop = idx === 0 && data.verdict === "IDENTIFIED";
     const isSuspect = data.verdict === "COLLUSION_DETECTED" && (data.suspects || []).includes(c.recipient_id);
+    const scoreWidth = Math.max(0, Math.min(100, Number(c.score_pct) || 0));
     tr.innerHTML = `
       <td class="cell-mono">#${idx + 1}</td>
       <td>
@@ -390,7 +390,12 @@ function renderInvestigationResults(data) {
         ${isTop ? '<span class="badge-verdict badge-identified badge-inline">Primary</span>' : ''}
         ${isSuspect ? '<span class="badge-verdict badge-inconclusive badge-inline">Colluder</span>' : ''}
       </td>
-      <td class="col-right cell-mono">${escapeHtml(c.score_pct)}%</td>
+      <td class="col-right">
+        <span class="score-cell">
+          <span class="score-track"><span class="score-fill ${isTop ? 'is-top' : ''}" style="display:block;width:${scoreWidth}%"></span></span>
+          <span class="cell-mono score-num">${escapeHtml(c.score_pct)}%</span>
+        </span>
+      </td>
     `;
     tbody.appendChild(tr);
   });
@@ -407,7 +412,7 @@ async function refreshAttackLab() {
     const data = await res.json();
     if (!data.documents || data.documents.length === 0) {
       docSelect.innerHTML = '<option value="">No documents generated yet</option>';
-      recipSelect.innerHTML = '<option value="">Generate copies in Setup first</option>';
+      recipSelect.innerHTML = '<option value="">Generate copies on the Distribute tab first</option>';
       return;
     }
 
@@ -462,7 +467,7 @@ async function loadRecipientsForAttack() {
   if (!docSelect || !recipSelect) return;
   const docId = docSelect.value;
 
-  recipSelect.innerHTML = '<option value="">Loading manifest...</option>';
+  recipSelect.innerHTML = '<option value="">Loading recipients...</option>';
   if (!docId) {
     recipSelect.innerHTML = '<option value="">Select document first</option>';
     return;
@@ -486,7 +491,7 @@ async function loadRecipientsForAttack() {
       recipSelect.innerHTML = '<option value="">No recipients found</option>';
     }
   } catch (err) {
-    recipSelect.innerHTML = '<option value="">Manifest error</option>';
+    recipSelect.innerHTML = '<option value="">Could not load recipients</option>';
   }
 }
 
@@ -523,7 +528,7 @@ async function handleAttack(e) {
   const attackType = attackRadio.value;
 
   if (!docId || !recipId) {
-    alert("Please generate document copies in Setup first, or select a document and recipient.");
+    alert("Generate copies on the Distribute tab first, or select a document and recipient.");
     btn.disabled = false;
     btn.innerText = "Run attack";
     return;
@@ -549,7 +554,7 @@ async function handleAttack(e) {
     renderAttackResults(data);
 
   } catch (err) {
-    alert("Simulation failure: " + err.message);
+    alert("Attack failed: " + err.message);
   } finally {
     btn.disabled = false;
     btn.innerText = "Run attack";
@@ -642,7 +647,7 @@ async function loadAuditLogs() {
         <td><strong>${escapeHtml(log.identified_leaker)}</strong></td>
         <td class="col-right cell-mono">${escapeHtml(log.confidence_pct)}%</td>
         <td class="col-right cell-mono">${Math.round(log.margin * 100)}%</td>
-        <td class="cell-mono" style="color:var(--muted);">${escapeHtml(log.created_at)}</td>
+        <td class="cell-mono cell-muted">${escapeHtml(log.created_at)}</td>
       `;
       tbody.appendChild(tr);
     });
