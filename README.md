@@ -161,6 +161,11 @@ PYTHONPATH=. .venv/bin/python -m uvicorn src.web.app:app --host 127.0.0.1 --port
 
 Open `http://127.0.0.1:8000`. Tabs: **Distribute**, **Investigate**, **Attack Lab**, **Audit Logs**.
 
+> **Deploying.** Set the `TATTLETALE_OWNER_KEY` environment variable to a long random secret, for example
+> the output of `python -c "import secrets; print(secrets.token_hex(32))"`. Without it the app falls back
+> to a development key that is public in this repository, and anyone who reads it can compute every
+> recipient's codeword.
+
 ### 3. Tests and benchmarks
 
 ```bash

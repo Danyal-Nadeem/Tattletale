@@ -50,3 +50,10 @@ temp/
 *.bak
 *.pdf
 scripts/
+
+# Presentation material (kept locally, not published)
+presentation.html
+*.pptx
+
+# Local environment files
+.env.*

@@ -3,6 +3,7 @@ Tattletale System Configuration and Parameters.
 CS3002 Information Security Project.
 """
 
+import os
 from pathlib import Path
 
 # Base Paths
@@ -20,7 +21,9 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 GENERATED_DIR.mkdir(parents=True, exist_ok=True)
 
 # Cryptographic & Codeword Settings
-DEFAULT_OWNER_KEY = "tattletale-master-secret-key-cs3002-fall2026"
+# Set TATTLETALE_OWNER_KEY in any deployment. The fallback is public in this repository,
+# so it is only fit for local development and tests.
+DEFAULT_OWNER_KEY = os.environ.get("TATTLETALE_OWNER_KEY", "tattletale-master-secret-key-cs3002-fall2026")
 CODEWORD_BYTES = 8             # 64-bit HMAC codeword
 CODEWORD_BITS = CODEWORD_BYTES * 8  # Tardos code length in bits
 RS_ECC_BYTES = 8               # 8 bytes parity symbols for Reed-Solomon -> 16 bytes total
